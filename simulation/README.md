@@ -8,6 +8,38 @@ Bu laboratuvarın amacı, fiziksel prototipe erişim yokken gerçek karar yazıl
 
 ![Ham krem süprem, makara düzeneği ve iki kamera paneli](screens/laboratuvar.png)
 
+## Otomatik test günlüğü
+
+18 Aralık 2026 · Devam noktası. Bu cihazda Codex her beş saatte bir yeni tur planlar. Uygulamanın ve bilgisayarın çalışması, erişim ve kullanılabilir kota gerekir. Zamanlama kota yenilenmesini ölçmez. Kod değişiklikleri, önemli bulgular ve sonraki adım bu bölümde tutulur.
+
+```powershell
+Set-Location simulation
+.\.venv\Scripts\python.exe -X utf8 auto_scan.py
+.\.venv\Scripts\python.exe -X utf8 auto_scan.py --seed 1812
+.\.venv\Scripts\python.exe -X utf8 -m unittest discover
+.\.venv\Scripts\python.exe -X utf8 test_surface.py
+```
+
+[Otomatik tarama](auto_scan.py) her turda aynı kadrajı temiz kumaş, delik, siyah boya ve nokta ile ayrı ayrı üretir. 32 grup, 128 adet 1080p kare eder. Değişen koşullar arasında beyaz dengesi, JPEG kalitesi, kumaş eni, zemin tonu, ışık, gölge, hız, açı, gürültü, çap ve kenara uzaklık var. Etiketler yalnızca ölçümde kullanılır. Delik ve boyada sınıfla konum, noktada konum aranır. Maske yoksa temiz kare başarısız sayılır. Ek kutuları ayrıca kontrol edin.
+
+Her dört kareden sonra yerel `runs/auto/<tohum>-<grup sayısı>-<kod özeti>/` klasöründe grup JSON dosyası ve README güncellenir. Dosya adı sıfır tabanlı grup numarasıdır. Her satırda sahneyi üretmek için gerekli ayarlar ve karar bulunur. `complete.json` tamamlanmayı gösterir. Parametresiz komut aynı kod ve grup sayısıyla yarım kalan turu tamamlar, aksi halde yeni tohum seçer. Kod değiştiğinde önce eski tohumu yeniden çalıştırın. Değişiklikleri başka bir tohumda doğrulayın. Önbellekteki tamamlanmış turu yeni ölçüm saymayın. Sürelerin karşılaştırılmasında eşzamanlı CPU yükünü dikkate alın.
+
+**Durma ölçütleri.** Üç yeni turda ayrı ayrı en az 31/32 delik, 31/32 siyah boya, 30/32 nokta ve 32/32 temiz kare hedeflenir. Boyayı delik sayma, ek kutu ve maskeye zemin sızıntısı olmamalı. Kumaş kapsaması en az %99,5 olmalı. Önceki 42 ve 731 ölçümlerini, kenar deneyini ve otomatik testleri de yeniden doğrulayın. Bu ölçütler simülasyondaki geliştirme hedefidir. Gerçek kumaşta başarı iddiası için bağımsız fiziksel ölçümler gerekir. Daha fazla ilerleme yalnız fiziksel örneklerle mümkünse nedeni kaydedip otomasyonu duraklatın.
+
+### İlk tur · 18 Aralık 2026
+
+Önceki sürüm `36fe780`. Tohum 1812, grup sayısı 32. İlk kod özeti `27e29077d8cf`, son ölçüm `3529b3d64b55`. Kamera beyaz dengesi değiştiğinde nötr delik sıcak renk aldı. Görüntüde kumaş dışında kalan koyu ve tutarlı piksellerden renk kaymasını ölçüyoruz. Zemin üzerinde kusur aranmıyor. Güvenilir referans bulunamazsa önceki sınıflandırma kullanılıyor.
+
+| 1080p deneyi | Temiz | Delik | Siyah boya | Nokta | Ek kutu | Maskeye giren zemin |
+|---|---:|---:|---:|---:|---:|---:|
+| 1812 önce | 32/32 | 8/32 | 18/32 | 28/32 | 0 | 0 piksel |
+| 1812 sonra | 32/32 | 26/32 | 30/32 | 28/32 | 0 | 0 piksel |
+| 97241 ayrı kontrol | 32/32 | 27/32 | 29/32 | 32/32 | 0 | 0 piksel |
+
+İlk düzeltmede 1812 grubunun 024 numaralı JPEG 85 örneğinde boya delik sayıldı. Renk yakınlığı koşulunu sıkılaştırınca bu karar belirsiz oldu. İki delik daha belirsiz kaldı. [Regresyon testleri](test_auto_scan.py) bu olayı, iki yönde renk kaymasını, eşlenmiş kareleri ve kesintiden devamı denetler. 41 test geçti. Son iki turda maske kapsamı %99,85, tarayıcı P95 yaklaşık 18 ms. İki tur birlikte çalıştı.
+
+**Sıradaki iş.** Kontrol tohumu 97241, grup 023, 6 mm delik boya sayıldı. JPEG 95, beyaz dengesi 1,10, zemin 15, gölge 0,6. Önce bu sahneyi aynı koşullarda sıkıştırmasız ve gölgesiz ayrı ayrı üretin. Koyu sinyalde referansın güvenilirliğini ölçün. Tohum 1812 grupları 005, 013, 021, 031 içindeki 0,2 mm izler de kaçtı. Eski tohumları geliştirme için kullanıp yeni kontrol grubu ayırın. Hedefler henüz sağlanmadı.
+
 ## Başlatma
 
 Depoyu ilk kez alıyorsanız yetkili GitHub hesabıyla aşağıdaki komutları çalıştırın. Mevcut kopyada yeni klon oluşturmayın. Önce `git status -sb` ile yerel değişikliklere ve açık dala bakın.

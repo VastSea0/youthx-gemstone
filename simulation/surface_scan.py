@@ -28,7 +28,28 @@ def fabric_mask(gray):
     return mask
 
 
-def describe(im, region, box, mm, chromatic):
+def plate_reference(im, fabric):
+    """Estimate the colour cast from the dark support outside the fabric."""
+    sample = im[::6, ::6]
+    mask = fabric[::6, ::6]
+    outside = cv.dilate(mask, np.ones((5, 5), np.uint8)) == 0
+    if outside.sum() < 100:
+        return None
+    plate = sample[outside]
+    plate = plate[(plate.min(axis=1) > 4) & (plate.max(axis=1) < 125)]
+    if len(plate) < 100:
+        return None
+    # Normalise exposure. Reject bright, tinted or inconsistent backgrounds.
+    b, g, r = plate.mean(axis=0)
+    if max(b, g, r) > 1.45 * min(b, g, r):
+        return None
+    delta = (plate[:, 2].astype(float) - plate[:, 0]) / plate.mean(axis=1)
+    if delta.std() > 0.085:
+        return None
+    return (r - b) / np.mean([b, g, r])
+
+
+def describe(im, region, box, mm, chromatic, reference):
     x, y, w, h = box
     if min(w, h) < 4 or max(w, h) * mm < 1.35:
         return "spot", "Küçük koyu bölge"
@@ -47,6 +68,17 @@ def describe(im, region, box, mm, chromatic):
     value = float(np.mean([b, g, r]))
     if value < 4:
         return "unknown", "Koyu bölgede ayrıntı yetersiz"
+    if reference is not None and abs(reference) > 0.04:
+        # Relative chroma is more stable than absolute neutrality under
+        # changes of white balance. Avoid extrapolating from weak signals.
+        residual = (r - b) - reference * value
+        if residual >= max(0.85, 0.09 * value):
+            return "paint", "Zemine göre kumaş tonu korunuyor"
+        # Compression can quantise the pigment and plate to the same
+        # chroma. Require closer agreement toward the warm fabric tone.
+        if -max(0.45, 0.055 * value) <= residual <= max(0.35, 0.03 * value):
+            return "hole", "Açıklığın tonu zeminle uyumlu"
+        return "unknown", "Zemin ve kumaş tonları ayrışmıyor"
     if color >= max(0.85, 0.065 * value) and r > b:
         return "paint", "Koyu bölgede kumaş tonu korunuyor"
     if not chromatic:
@@ -99,6 +131,7 @@ def scan(im, mm):
             mask=fabric,
         )
         candidates, _ = cv.findContours(dark, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
+        reference = plate_reference(im, fabric) if candidates else None
         # Soft pigment edges may split into tiny islands. Suppress weak
         # fragments near a large component, retaining isolated dark dots.
         large = [c for c in candidates if cv.contourArea(c) * mm * mm > 5]
@@ -137,7 +170,7 @@ def scan(im, mm):
                     > 0.28 * cv.mean(base[y : y + b, x : x + a], mask=local)[0]
                 ):
                     continue
-            kind, reason = describe(im, local, box, mm, chromatic)
+            kind, reason = describe(im, local, box, mm, chromatic, reference)
             spot = (
                 max(a, b) * mm <= 3.35
                 and min(a, b) >= 0.45 * max(a, b)
