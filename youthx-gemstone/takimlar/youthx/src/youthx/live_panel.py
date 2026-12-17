@@ -82,8 +82,8 @@ class View:
         self.detail = label("Kamera bekleniyor","",45)
         card.pack_end(self.detail,False,False,0)
 
-    def display(self,frame,hits=(),locate=False):
-        key = (frame.number if frame else None,tuple(hits),locate)
+    def display(self,frame,hits=(),locate=False,spots=()):
+        key = (frame.number if frame else None,tuple(hits),locate,spots)
         if self.key==key:
             return
         self.key = key
@@ -97,6 +97,9 @@ class View:
             ).scale_simple(W,H,GdkPixbuf.InterpType.NEAREST)
             if locate:
                 self.boxes = hints(area,frame.surface!="fabric")
+            for spot in spots:
+                self.boxes.append((max(0,spot.left-2),max(0,spot.top-2),
+                                   min(w,spot.right+2),min(h,spot.bottom+2),""))
             for hit in hits:
                 b = hit.region
                 self.boxes.append((b.left-x,b.top-y,b.right-x,b.bottom-y,caption(hit)))
@@ -378,7 +381,8 @@ class PairPanel:
             self.shown=d
             ok=bool(d and not d.error)
             self.freeze.set_sensitive(ok)
-            self.result.display(d.frame if d else None,d.hits if ok else ())
+            self.result.display(d.frame if d else None,d.hits if ok else (),
+                                spots=d.spots if d else ())
             if ok:
                 message="DURDUR" if any(d.flags) else "Delik ve boya görülmedi"
                 if d.frame.surface=="unknown":
@@ -387,6 +391,8 @@ class PairPanel:
             else:
                 message=d.error if d else "İnceleniyor…" if frame else "Kamera bekleniyor"
                 detail="Kumaşı düz tutup kadrajı doldurun"
+            if d and d.spots:
+                detail = f"Sarı kutu · {len(d.spots)} siyah nokta adayı"
             change(self.status,message)
             change(self.result.detail,detail)
             for i,(name,item) in enumerate(zip(("DELİK","BOYA"),self.labels)):
