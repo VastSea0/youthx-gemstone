@@ -95,7 +95,21 @@ def edge_strength(gray, contour):
     return float(np.percentile(grad[boundary > 0], 85)) * min(w, h) / (8 * contrast)
 
 
-def describe(im, region, box, mm, chromatic, reference, strength):
+def directional_edge(gray, box):
+    """Compare edge steepness across and along fabric travel."""
+    x, y, w, h = box
+    if min(w, h) < 15 or max(w, h) > 45:
+        return None
+    tile = gray[max(0, y - 2) : y + h + 2, max(0, x - 2) : x + w + 2]
+    lo, hi = np.percentile(tile, (10, 90))
+    if hi - lo < 40:
+        return None
+    gx = np.percentile(np.abs(cv.Sobel(tile, cv.CV_32F, 1, 0)), 97)
+    gy = np.percentile(np.abs(cv.Sobel(tile, cv.CV_32F, 0, 1)), 97)
+    return gx / (gy + 0.01), gx / (hi - lo)
+
+
+def describe(im, region, box, mm, chromatic, reference, strength, directional):
     x, y, w, h = box
     if min(w, h) < 4 or max(w, h) * mm < 1.35:
         return "spot", "Küçük koyu bölge"
@@ -114,6 +128,32 @@ def describe(im, region, box, mm, chromatic, reference, strength):
     value = float(np.mean([b, g, r]))
     if value < 4:
         return "unknown", "Koyu bölgede ayrıntı yetersiz"
+    # Camera sees fabric travel mainly along the vertical axis. A sharp
+    # horizontal transition can survive even when travel softens the ends.
+    ratio, horizontal = directional or (0, 0)
+    motion_blur = ratio > 2 and horizontal > 1.95
+    if strength is not None and reference is not None:
+        # In a small, dark JPEG region the quantised chroma can be
+        # less reliable than the transition across its boundary.
+        residual = (r - b) - reference * value
+        if (
+            directional
+            and ratio < 1.85
+            and horizontal < 2.1
+            and strength < 0.27 * min(w, h)
+            and strength < 6.4
+            and value < 32
+            and color > 0.035 * value
+        ):
+            return "paint", "Geniş ton geçişi ve renkli çekirdek"
+        if (
+            strength > 0.30 * min(w, h)
+            and strength > 6.8
+            and -3.1 < residual <= 0.04 * value
+            and value < 45
+            and (chromatic or abs(reference) > 0.04 or color > 0.05 * value)
+        ):
+            return "hole", "Keskin sınır ve düşük renk sapması"
     if reference is not None and abs(reference) > 0.04:
         # Relative chroma is more stable than absolute neutrality under
         # changes of white balance. Avoid extrapolating from weak signals.
@@ -130,6 +170,7 @@ def describe(im, region, box, mm, chromatic, reference, strength):
             return "hole", "Keskin sınır ve zeminle uyumlu çekirdek"
         if (
             strength is not None
+            and not motion_blur
             and strength < 0.25 * min(w, h)
             and strength < 12
             and residual > 0
@@ -310,7 +351,16 @@ def scan(im, mm):
                     if np.count_nonzero(core) < 2:
                         continue
             strength = edge_strength(gray, c)
-            kind, reason = describe(im, local, box, mm, chromatic, reference, strength)
+            kind, reason = describe(
+                im,
+                local,
+                box,
+                mm,
+                chromatic,
+                reference,
+                strength,
+                directional_edge(gray, box),
+            )
             spot = (
                 max(a, b) * mm <= 3.35
                 and min(a, b) >= 0.45 * max(a, b)

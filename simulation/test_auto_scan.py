@@ -7,6 +7,7 @@ from unittest.mock import patch
 import numpy as np
 from auto_scan import evaluate, run, scenarios
 from surface_scan import scan
+from boundary_scan import cases
 
 
 class ScanLoopTests(unittest.TestCase):
@@ -66,6 +67,16 @@ class ScanLoopTests(unittest.TestCase):
             )
             r = evaluate(dict(p=p, defects=[], seed=700 + i, v=10, kind="clean"))
             self.assertEqual(r["fp"], 0)
+
+    def test_fast_motion_preserves_hole_and_paint(self):
+        for i, case in enumerate(cases(7254, "fast", 6)):
+            if i // 2 in (1, 3, 5):
+                with self.subTest(i=i):
+                    self.assertTrue(evaluate(case)["correct"])
+
+    def test_compressed_small_marks(self):
+        for case in list(scenarios(2201801, 11))[1:3]:
+            self.assertTrue(evaluate(case)["correct"])
 
     def test_resume(self):
         with tempfile.TemporaryDirectory() as tmp:

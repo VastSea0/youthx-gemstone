@@ -85,7 +85,23 @@ Yukarıdaki klasör yerel örnektir. Yeni kodla özet değişir. 42 ve 731 ara s
 .\.venv\Scripts\python.exe -X utf8 campaign.py --start 2201800 --minutes 260 --rounds 240
 ```
 
-**Devam noktası.** 00.28'de başlayan dizinin cihazdaki günlüğü `runs/auto/series-2201800-e080f60ed0f1/README.md`. Dizi özeti tur başına, alt klasörlerdeki README dosyaları dört kare başına güncellenir. İlk tohum 2201800, kod özeti d7003212eee3. İlk turda delik 29/32, boya 31/32, nokta ve temiz 32/32, ek kutu ve zemin sızıntısı sıfır. Önce dizinin günlüğünü ve probes.md sonuçlarını inceleyin. Tek karede yinelenen en sık hatayı yeni bir regresyon testiyle ele alın. Deneysel çift ışık sonuçlarını tek kare hedeflerini kapatmak için kullanmayın. Sonraki adımda JPEG ile beyaz dengesinin birbirini nasıl etkilediğini ve gerçek sahada aynı kare çiftinin elde edilip edilemeyeceğini ayrı değerlendirin.
+**İlk dizi.** 00.28'de başlayan dizinin cihazdaki günlüğü `runs/auto/series-2201800-e080f60ed0f1/README.md`. Dizi özeti tur başına, alt klasörlerdeki README dosyaları dört kare başına güncellenir. İlk tohum 2201800, kod özeti d7003212eee3. İlk turda delik 29/32, boya 31/32, nokta ve temiz 32/32, ek kutu ve zemin sızıntısı sıfır. Önce dizinin günlüğünü ve probes.md sonuçlarını inceleyin. Tek karede yinelenen en sık hatayı yeni bir regresyon testiyle ele alın. Deneysel çift ışık sonuçlarını tek kare hedeflerini kapatmak için kullanmayın. Sonraki adımda JPEG ile beyaz dengesinin birbirini nasıl etkilediğini ve gerçek sahada aynı kare çiftinin elde edilip edilemeyeceğini ayrı değerlendirin.
+
+### Yüksek hız ve sıkıştırma · 18 Aralık 2026
+
+İlk beş ardışık turda ilk üç hataya yönelik tek değişkenli kontroller JPEG kaynaklı renk kaymalarını öne çıkardı. 2201801/011 ve 2201801/027 sahnelerinde 2 mm boya delik sanılmıştı. Koyu çekirdeğin renk bilgisinin güvenilmez olduğu küçük izler için önce yalnız sınır geçişi kullanıldı. Bu ilk deneme 180 mm/sn hızda 24 gerçek delikten yalnız 9'unu buldu ve devre dışı bırakıldı. Kullanılan sürüm dikey hareket bulanıklığını yatay ve dikey parlaklık değişimini karşılaştırarak tanır. Yumuşak kenarın hareketten kaynaklanması olasıysa boya kararı için ek renk kanıtı arar.
+
+[Hız ve sert kenar deneyi](boundary_scan.py) için `.venv\Scripts\python.exe -X utf8 boundary_scan.py` çalıştırın. Aşağıdaki ölçümler 2 mm kusurlarda tek kare kararlarıdır. Her iki sütun aynı görüntüleri kullanır.
+
+| Koşul | Önce doğru delik | Sonra doğru delik | Önce doğru boya | Sonra doğru boya |
+|---|---:|---:|---:|---:|
+| 7254, sert kenarlı boya | 21/24 | 23/24 | 23/24 | 23/24 |
+| 7254, hız 180 mm/sn | 15/24 | 22/24 | 24/24 | 24/24 |
+| 42751, sert boya ve 100 veya 180 mm/sn | 19/32 | 24/32 | 29/32 | 29/32 |
+
+İlk iki satırda bazı sahneler ortak olduğu için bunları toplamayın. Son satırda bir boya hâlâ delik, bir delik boya sayıldı. İki boya ve yedi delik belirsiz kaldı. Tek RGB görüntüyle her durumda kesin ayrım yapılamıyor. Hareketin büyük ölçüde dikey olduğu varsayıldı.
+
+**Güncel devam noktası.** 58 otomatik test geçti. İlk deney dizisi kaynak kod değişince durdu. Yeni dizinin cihazdaki günlüğü `runs/auto/series-2201806-f16fada49dc1/README.md`, tarama sürümü `faeacbd7f38c`. Başlangıç komutu `.venv\Scripts\python.exe -X utf8 campaign.py --start 2201806 --minutes 250 --rounds 240`. Çalışan diziye ikinci kopya başlatmayın. Son tur günlüklerinden yeni tek kare hatalarını seçin. Özellikle hızlı kumaşta sert kenarlı siyah boyanın delik sayılmasını, hareket açısını ve odak kaymasını sınayın. Panel deneyi ayrı izlenmeli. Yeni kod eklendiğinde önceki dizi güvenli biçimde durur, güncel kodla yeni bir dizi başlatın.
 
 ## Başlatma
 
