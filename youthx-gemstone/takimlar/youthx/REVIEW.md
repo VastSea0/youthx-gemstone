@@ -50,3 +50,26 @@ kalibrasyonu ölçülmez. Her grup için n toplam, exact tam doğru, wrong yanl�
 review kararsız sayısıdır. Sıfır sayaçlar yazılmayabilir. Nesnede beklenen
 sonuç tekrar incelemedir. Nesne için review/n, kumaş için exact/n karşılaştırın.
 Kararsızları başarıya eklemeyin. Testler için takım dizininde `make test` çalıştırın.
+
+## Küçük siyah noktalar
+
+Color v2 kareyi reddetmediyse ve yüzey kumaş olarak doğrulandıysa yardımcı
+kontrol, model için yeniden boyutlandırılmamış RGB alanını inceler. Açık kumaşta
+çevresinden belirgin biçimde koyu, yaklaşık nötr renkli ve kompakt izler aranır.
+Tek pikseller, ince uzun çizgiler ve renkli mürekkep elenmeye çalışılır.
+En az 5 piksel, 2×2 dolu çekirdek ve 3 piksel genişlik veya yükseklik gerekir.
+ROI sınırında iki piksel çevre payı olmayan izler bu ek kontrolde atlanır.
+Yoğun desenlerde ve altıdan fazla benzer adayda filtre gerçek kusurları da
+eleyebilir. Ölçüler piksel cinsindendir, fiziksel boyut garantisi vermez.
+
+- shadow günlüğünde noktalar alanı ROI başlangıcına göre sol, üst, sağ, alt
+  koordinatlarını gösterir. Sağ ve alt sınır dahil değildir.
+- guard modunda en fazla altı sarı kutu incelenen karede gösterilir.
+  Model temiz dediyse nokta adayı tekrar inceleme ister. Önceden verilen
+  delik veya boya kararları sırf nokta bulunduğu için değiştirilmez.
+  Sarı kutu bir sınıf veya model güven yüzdesi belirtmez.
+- off modunda ek kontrol çalışmaz.
+
+Aynı ışık ve mesafede önce temiz doku, sonra gerçek nokta, delik ve
+yabancı parçacık deneyin. Küçük noktalar değerlendirme tablosunda ayrıca
+incelenmelidir. Mevcut sınıf ölçümü nokta kutularının konumunu puanlamaz.
