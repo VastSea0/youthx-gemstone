@@ -1,13 +1,264 @@
 # YouthX Digital Twin
-Kumaş İnceleme ve Simülasyon Laboratuvarı · Windows 11
 
-![Ana çalışma alanı](screens/laboratuvar.png)
+**Kumaş İnceleme ve Simülasyon Laboratuvarı** · Windows 11 · Yerel çalışma · Color v2 INT8
 
-Bu yerel laboratuvar, ham krem süprem görüntülerini depodaki gerçek Color v2 INT8 ağına ve karar modüllerine gönderir. Kumaş, optik, yük ve ısı parametreleri kalibre edilmemiştir. Sentetik oranları sahaya taşımayın.
+Bu laboratuvarın amacı, fiziksel prototipe erişim yokken gerçek karar yazılımının hangi koşullarda yanıldığını bulmaktır. Kumaşı, ışığı ve kamera arızalarını yazılım üretir. Delik ve boya kararlarını depodaki eğitilmiş model ve üretim kodu verir. **Saha başarısı henüz doğrulanmadı.**
 
-1. Depo kökünün tamamını kullanın. İlk kurulumda Python, Git, Node.js, npm ve internet gerekir. PDF dışa aktarımı Edge, arayüz testi Chrome kullanır.
-2. Bu klasörde **01-Kurulum.bat** çalıştırın. Python 3.12 ortamı, paketler, model doğrulaması, üretim derlemesi ve simülasyon testleri hazırlanır.
-3. **02-YouthX-Simulasyon.bat** tarayıcıyı açar. İlk açılışta kamera ve saat çalışır, kumaş durur. Space ile çekin.
-4. **03-Testleri-Calistir.bat** simülasyon testlerini ve derlemeyi tekrarlar. **04-Sistemi-Durdur.bat** yerel sunucuyu kapatır.
+[Başlatma](#başlatma) · [Teknik devir](#teknik-devir) · [Üç hatayı yeniden üretme](#üç-hatayı-yeniden-üretme) · [Toplu deneyler](#toplu-deneyler) · [Testler](#testler) · [Sonraki işler](#sonraki-işler) · [Claude ile devam](#claude-ile-devam)
 
-[Kılavuz](USER_GUIDE_TR.md) · [Bulgular](FAILURE_ANALYSIS.md) · [Testler](TEST_REPORT.md) · [Kalibrasyon](CALIBRATION.md) · [Sınırlar](LIMITATIONS.md) · [Durum](IMPLEMENTATION_STATUS.md) · [Geliştirme](DEVELOPMENT.md) · [Mimari](ARCHITECTURE.md) · [Donanım](HARDWARE_PROFILE.md)
+![Ham krem süprem, makara düzeneği ve iki kamera paneli](screens/laboratuvar.png)
+
+## Başlatma
+
+Depoyu ilk kez alıyorsanız yetkili GitHub hesabıyla aşağıdaki komutları çalıştırın. Mevcut kopyada yeni klon oluşturmayın. Önce `git status -sb` ile yerel değişikliklere ve açık dala bakın.
+
+```powershell
+git clone --branch codex/youthx-digital-twin https://github.com/VastSea0/youthx-gemstone.git
+Set-Location youthx-gemstone
+```
+
+Aşağıdaki yollar depo köküne göredir. İlk kurulumda Python ve pip, Git, Node.js, npm ve internet gerekir. Test edilen ortamda Node 24.19, Python 3.12.16 ve Windows 11 Pro kullanıldı. Kurulum betiği sistem Python'uyla yerel uv aracını kurar, Python 3.12 ortamını hazırlar, sabitlenmiş Python ve npm paketlerini yükler, donanımı kaydeder, dosya özetlerini doğrular, modeli dener, arayüzü derler ve testleri çalıştırır.
+
+| İşlem | Windows Gezgini | PowerShell |
+|---|---|---|
+| İlk kurulum | [01-Kurulum.bat](01-Kurulum.bat) | `.\simulation\setup.ps1` |
+| Normal kullanım | [02-YouthX-Simulasyon.bat](02-YouthX-Simulasyon.bat) | `.\simulation\start.ps1` |
+| Arayüzü yeniden derleme ve test | [03-Testleri-Calistir.bat](03-Testleri-Calistir.bat) | `.\simulation\test.ps1` |
+| Kapatma | [04-Sistemi-Durdur.bat](04-Sistemi-Durdur.bat) | `.\simulation\stop.ps1` |
+
+Kurulu Victus'ta **02** ile başlayın. Tarayıcı otomatik açılmazsa konsolda yazan `http://127.0.0.1:<port>` adresini kullanın. Port her başlangıçta değişebilir. Tek sunucu ve tek etkin sekme kullanın. Aynı sunucuya bağlı iki sekme aynı fizik saatini ilerletir.
+
+- İlk kurulumdan sonra normal çalışma çevrimdışıdır. Docker, WSL, GTK, SSH veya fiziksel cihaz gerekmez. PDF üretimi Microsoft Edge, arayüz testi Google Chrome kullanır.
+- PowerShell betiği yürütme ilkesi nedeniyle başlamazsa BAT dosyasını kullanın. Sistem genelinde ilke değiştirmeyin.
+- Görüntü alanı boşsa tarayıcıdaki WebGL2 desteğini, eski arayüz görünüyorsa yeniden derlemeyi kontrol edin. Sunucu `dist/` içeriğini sunar.
+- SHA-256 hatasında [verify.py](verify.py) ve [SHA256SUMS](../artifacts/SHA256SUMS) ile dosyayı kontrol edin. Doğrulayıcı Windows satır sonlarını bazı metinlerde bellekte normalleştirir. İkili ONNX dosyasını olduğu gibi denetler. Beklenen özeti yeni dosyaya uydurmayın.
+
+## İlk oturum
+
+Başlangıçta manuel hareket, 1 cm/sn hedef hız, durgun kumaş, Native zamanlama ve Original karar seçilidir. Dengeli profil 640 × 360, Maksimum 1920 × 1080 üretir. Üretim hattı her ikisini de 320 × 180 önizlemeye indirir.
+
+| İş | Nasıl yapılır? | Neye bakılır? |
+|---|---|---|
+| Kumaşı hareket ettirme | Space ile başlatın veya bırakın. W/S ileri ve geri, A/D yana, Shift hızlı çekiş. Kumaşı fareyle sürükleyebilirsiniz. | İlerleme mesafesi, sarım açısı ve hız |
+| Kareyi inceleme | P ile duraklatın, F ile tek fizik adımı ilerleyin, R ile sıfırlayın. | Canlı kare ve karar karesinin zamanı |
+| Kusur yerleştirme | Tür ve çap seçip kumaşa çift tıklayın. Merkeze düğmesi kameranın altına yerleştirir. | Yeşil ROI, sarı siyah nokta adayları, kırmızı bulgu kutuları |
+| Optiği değiştirme | Kamera yüksekliğini ve netlik mesafesini ayrı ayarlayın. LED, gölge ve alt ışığı sırayla değiştirin. | Ölçek, bulanıklık, netlik, karar ve skorlar |
+| Karşılaştırma | Algoritmalar sekmesini açın. Aynı karede Original ve Guard sonuçlarını inceleyin. | Sınıf, durdurma ve uyarı gerekçesi |
+| Deneyi saklama | Dışa aktar ile ayarları kaydedin. Zaman içindeki kareler için Kaydet ile kayıt başlatıp bitirin. | Kayıtlar sekmesinde kareyi seçin ve eşikleri değiştirerek yeniden analiz edin. |
+
+[50 hazır senaryo](scenarios.js) var. **15 ve 16** sabit lens tozunu hareketli kumaş izinden ayırmak, **21** tekrar geçişi, **22–24** bağlantı, donma ve analiz kesintilerini, **33** sekiz noktayı, **43** iki karar arasında kaçan kusuru, **50** birleşik arızaları incelemek için iyi başlangıçlardır. Bazı senaryolar yaklaşık koşul üretir. Örneğin 48, hatalı referansı beyaz dengesi değişimiyle temsil eder.
+
+## Teknik devir
+
+### Projenin geçmişi ve kapsamı
+
+| Kayıt | Anlamı |
+|---|---|
+| [6707320](https://github.com/VastSea0/youthx-gemstone/commit/670732080dde124e25cf6ec258813e75d58390cc) | Kaynak dal `codex/color-v2-review` için devralınan Color v2 sürümü |
+| [4117f5e](https://github.com/VastSea0/youthx-gemstone/commit/4117f5e1eef558cb79c9f2e7b19176f212aaa4bc) | Tekil kusur takibi ve gecikmeli kare kaydı. Tekrar benchmarklarının kaydettiği kod sürümü |
+| [84f97bc](https://github.com/VastSea0/youthx-gemstone/commit/84f97bc413687cbfd3629ce521e77ba73b029331) | Windows sürümü, ekran görüntüleri ve Türkçe belgelerin ilk teslimi |
+
+**Çalışma dalı** `codex/youthx-digital-twin`. Güncel kimliği `git rev-parse HEAD` ile alın. İlk teslimde ağırlıklar, eğitim verisi ve üretim algoritmaları değiştirilmedi. Laboratuvar çalışmaları için gerçek karta kurulum yapmayın, modeli yeniden eğitmeyin ve özel verileri dış servislere taşımayın. Deneysel eşikler otomatik olarak üretime aktarılmaz.
+
+Fiziksel sistem iki makaralı, manuel çekilen masaüstü prototiptir. Hedef tek kumaş, boyasız ham krem süpremdir. Üretimde HQ kamera arızası sonrası MacBook kamerası kullanılmıştır. Buradaki Webcam profili bu geçmiş akışı yaklaşık temsil eder. Gerçek bilgisayar kamerası yalnız kullanıcı açarsa devreye girer. Motor, ileride denenmesi için modellenmiştir ve cihaza komut göndermez.
+
+### Kodda nereden başlanır?
+
+| Değiştirmek istediğiniz şey | Okunacak dosyalar | Dikkat edilecek nokta |
+|---|---|---|
+| Parametreler, kısayollar, senaryolar | [controls.js](controls.js), [main.js](main.js), [scenarios.js](scenarios.js) | Bir kontrolün hem başlangıç değerini hem ilgili hesapta kullanımını kontrol edin. |
+| 3B model ve fare etkileşimi | [rig.js](rig.js), [style.css](style.css), [index.html](index.html) | Three.js görünümü operatör içindir. Ağ, ekran görüntüsünü girdi olarak kullanmaz. |
+| Taşıma, sarkma, fren, sıcaklık | [physics.py](physics.py) · `Machine.advance` | 1/120 sn sabit adım. Arayüz cm/sn, mekanik durum mm ve mm/sn, makara açısı radyan. |
+| Süprem, kusur, ışık ve kamera | [optics.py](optics.py) · `geometry`, `render` | Kusur malzemeye, lens tozu sensöre bağlıdır. Geri çekişte aynı kimlik korunur. |
+| Canlı akış, kayıt ve API | [server.py](server.py) · `Lab.tick`, `Lab.process`, `replay` | Canlı kare ile geçmişte yakalanan karar karesini karıştırmayın. |
+| Model ve üretim kararları | [production.py](production.py) · `detector`, `predict`, `_Once` | Ağı bir kez çalıştırın. Aynı çıktıyı iki karar yolu arasında paylaşın. |
+| Deneysel adaylar | [analysis_lab.py](analysis_lab.py) | Black Hat, yerel ortalama ve Gauss farkı koyu bölgeler arar. Aday sayısı model olasılığı değildir. |
+| Ölçüm ve hata arama | [evaluation.py](evaluation.py), [bench.py](bench.py) | Etiketleri yalnız sonuç çıktıktan sonra kullanın. Tek kare ve fiziksel kusur sayımlarını ayırın. |
+| Kayıt, kalibrasyon ve rapor arayüzü | [extras.js](extras.js), [meta.py](meta.py) | Rapor kimliği, Git sürümü, model özeti ve donanım bilgilerini birlikte saklayın. |
+
+### Bir kare modelden nasıl geçer?
+
+1. `Machine.advance(dt, p)` konumu, hızı, yanal kaymayı, makara yarıçaplarını ve sanal zamanı verir. Kusur kaydında `id`, `kind`, `x`, `y` ve `size` bulunur. Boyuna konum, gerilme öncesi yaklaşık `state.x - defect.x` kadardır.
+2. `optics.render(p, defects, x, lateral, v, t, seed)` bir BGR uint8 görüntüsü ve ayrı bir geometrik etiket listesi döndürür. Delik alttaki zemini açar. Boya pigmenti örgü üzerinde kalır. CPU üzerindeki bu hesap, 3B sahneden bağımsızdır.
+3. Adaptör görüntüyü OpenCV `INTER_AREA` ile 320 × 180'e küçültür ve RGB'ye çevirir. [operator-roi.json](../artifacts/operator-roi.json) değerleri `[58, 8, 160, 164]` biçiminde sol, üst, en ve boydur. Bunlar önizleme pikselidir. 1080p kaynakta karşılığı `[348, 48, 960, 984]` olur.
+4. [operator.py](../youthx-gemstone/takimlar/youthx/src/youthx/operator.py) içindeki `CheckedFrame` oluşturulur. Gerçek sağlam kumaş ve boş zemin referansları depoda olmadığı için yüzey `fabric` kabul edilir. Ön kontrol başarısızsa sonuçta skor dizisi boştur. Bu kareyi sağlam saymayın.
+5. [PairDetector.predict](../youthx-gemstone/takimlar/youthx/src/youthx/pair.py) ROI'yi Pillow bicubic ile 196 × 196'ya indirir. Ağın girdisi float32 NCHW, çıktı haritası 14 × 14 × 4'tür. Kanal sırası delik, koyu sprey, renkli iz ve yabancı nesnedir. `patch_scores` her kanalın en yüksek iki logitinin ortalamasına sigmoid uygular.
+6. [PairReview](../youthx-gemstone/takimlar/youthx/src/youthx/pair_review.py) belirsizlik, gölge, yabancı nesne ve yakın konumda sınıf değişimini inceler. [black_spots.py](../youthx-gemstone/takimlar/youthx/src/youthx/black_spots.py) 196 × 196 aşamasından önce önizleme ROI'sinde çalışır. En az 2 × 2 çekirdek, 5 piksel alan ve 3 piksel açıklık koşulları küçük izleri etkiler. En fazla altı aday döner.
+7. Değerlendirme, model kutularını kaynak piksel koordinatlarına geri taşır ve görünür etiketlerle eşleştirir. `truth`, kusur türü, fiziksel konum veya tohum karar mekanizmasına geçirilmez.
+
+**Model kimliği** · [pair-int8.onnx](../artifacts/color-v2/pair-int8.onnx) · [pair.json](../artifacts/color-v2/pair.json) · [eğitim ve değerlendirme notları](../youthx-gemstone/takimlar/youthx/training/PAIR.md)
+
+```text
+SHA-256  51ab05a717ddcf865dacfa384025186b07e7dafe45f610b8059019c1d461a517
+```
+
+Varsayılan delik eşiği 0,425 ve boya eşiği 0,500. Üretim kodundaki yabancı nesne eşiği 0,550 ve belirsizlik marjı 0,120. Arayüz delik ve boya eşiklerini istek bazında değiştirir. Deneysel alan, yarıçap ve kontrast ayarları üretimdeki siyah nokta kurallarını değiştirmez.
+
+| Mod | Operatörün aldığı sonuç |
+|---|---|
+| Original | Temel Color v2 kararı |
+| Shadow | Temel karar ve ayrı Guard önerisi. Durdurma ve kusur kutuları temel karardan gelir. |
+| Guard | İnceleme gerekçesi sınıfı geri çekebilir. Önceden bulunan kusur için DURDUR uyarısı korunabilir. |
+| Experimental | Deneysel aday kutuları ve aday varsa durdurma. Üretim skorları karşılaştırma için yine hesaplanır. |
+
+![Aynı karede Original ve Guard kararlarının karşılaştırılması](screens/analiz.png)
+
+## Üç hatayı yeniden üretme
+
+Aşağıdaki PowerShell örneğini kurulumdan sonra **depo kökünde** çalıştırın. Rapor klasörlerine, tarayıcıya veya Gemstone donanımına ihtiyaç duymaz. `sample` sıfırdan, rapordaki sahne numarası birden başlar. Üç örnek aynı 100 sahnelik `hole-vs-paint` taramasından gelir.
+
+```powershell
+Push-Location simulation
+@'
+from bench import sample
+from optics import render
+from production import predict
+
+for number in (26, 55, 69):
+    case = sample(number - 1, 42, "hole-vs-paint")
+    image, truth = render(case["p"], case["defects"], 0, 0, case["v"], 0, case["seed"])
+    result = predict(image, case["p"])
+    print(number, truth[0]["kind"], result["original"], result["guard"])
+'@ | .\.venv\Scripts\python.exe -X utf8 -
+Pop-Location
+```
+
+| Sahne | Fiziksel koşul | Original | Guard |
+|---|---|---|---|
+| 26 | 4 mm siyah boya, 150 mm yükseklik, bağıl ışık 1, hız 50 mm/sn | Delik | Delik |
+| 55 | 15 mm delik, 150 mm yükseklik, ışık 0,45, hız 50 mm/sn | Delik | DURDUR · Olası nesne |
+| 69 | 10 mm delik, 200 mm yükseklik, ışık 0,75, hız 50 mm/sn | Delik | DURDUR · Olası nesne |
+
+Bu sonuçlar mevcut sürümde yeniden üretildi. 26. sahne bir sınıf karışıklığıdır. Diğer ikisinde durdurma korunmuş, doğru sınıf bilgisi kaybolmuştur. Yeni bir yöntem geliştirirken bu üç örneği tanılama için kullanın. Önerinin başarısını farklı tohumlarla ölçün.
+
+## Toplu deneyler
+
+Sunucuyu başlatmadan depo kökünden çalıştırabilirsiniz. `benchmark.ps1` karma taramayı başlatır. `hunt.ps1` hedef seçer. Her biri kendi rapor klasörünü oluşturur.
+
+```powershell
+.\simulation\benchmark.ps1 -Scenarios 100 -Seed 42
+.\simulation\hunt.ps1 -Target spot -Scenarios 100 -Seed 42
+.\simulation\hunt.ps1 -Target hole-vs-paint -Scenarios 100 -Seed 42
+.\simulation\hunt.ps1 -Target dust -Scenarios 30 -Seed 57
+.\simulation\hunt.ps1 -Target shadow -Scenarios 30 -Seed 57
+.\simulation\hunt.ps1 -Target optimize -Scenarios 30 -Seed 57
+```
+
+- **mixed** çeşitli görüntü koşullarını tarar. **spot** beş yükseklik ile on çapı döngüsel dener. **hole-vs-paint** tek delik ve tek boya sahnelerini sırayla üretir.
+- **dust** ve **shadow** sağlam yüzeyde yanlış alarm arar. Etkiyi ölçmek için aynı sahneyi yalnız ilgili parametre kapalıyken de çalıştırın.
+- **optimize** üç yöntem, üç kontrast eşiği ve iki minimum alan değerinden oluşan 18 kombinasyonu dener. Maliyet `5 × kaçırılan + fazla kutu`. Kalibrasyon ve test için tek ve çift tohumlar ayrılır. Otomatik üretim güncellemesi yapılmaz.
+- 1–10.000 sahne desteklenir. Önce 100 örnekle deneyin. Bütün hedeflerde aynı tohum dizisini kullanmak, taramaları bağımsız saha örnekleri haline getirmez.
+
+![Failure Hunter sonuç ekranı](screens/arama.png)
+
+### Raporu doğru okuma
+
+Her koşu `simulation/runs/<kimlik>/` altında `report.json`, `report.csv`, `report.html` ve Edge kullanılabiliyorsa `report.pdf` üretir. İlk altı hata için işaretli PNG ile `raw-` önekli kaynak görüntü kaydedilebilir. Ağın kararını yalnızca ham görüntü üstünde tekrar deneyin. İşaretli görüntüdeki kutular giriş piksellerini değiştirir.
+
+| JSON alanı | Anlamı |
+|---|---|
+| `meta`, `seed`, `target`, `n` | Kod ve model kimliği, ortam ve deney tanımı |
+| `production.original`, `production.guard` | Gerçek sınıfa göre kare kararlarının sayıları. Kararsızlıkları doğru sınıfa eklemeyin. |
+| `production.spots` | Üretim siyah nokta adaylarının kutu eşleşmeleri |
+| `production.onnxCalls`, `production.onnxP50P95ms` | Gerçek ağ çağrısı sayısı ve yalnız ONNX çağrılarının süreleri |
+| `summary`, `systemRecall`, `comparison` | Deneysel aday performansı. `summary` ve `systemRecall` Black Hat içindir. Bunları Color v2 sınıflandırma başarısı diye aktarmayın. |
+| `rows[i]` | Sahne parametreleri, hız, kusurlar, görünür kutular, model sonucu ve hata gerekçesi |
+
+Kutu eşleştirmesi bire birdir. IoU en az 0,25 olduğunda veya iki kutunun en büyük boyutu en fazla 2 mm ve merkez uzaklığı en fazla 0,4 mm olduğunda eşleşme kabul edilir. Küçük izlerde bu tolerans sonucu etkileyebilir. Canlı `Track` aynı kimliği yeniden geçişte tek fiziksel kusur sayar. Sınıflı toplam delik ve boyayı kapsar. Toplu deneyler her sahnede Guard geçmişini sıfırlar.
+
+### 17 Aralık 2026 ölçümleri
+
+Üç tarama aynı tohumlarla tekrarlandı. Toplam **300 farklı sahne** var. Her turda 268 gerçek ONNX çağrısı çalıştı. Ön kontroller 32 kareyi durdurdu. Aşağıdaki süreler HP Victus üzerindeki ikinci turun sonuçlarıdır. İlk tur ve daha ayrıntılı koşullar [hata analizinde](FAILURE_ANALYSIS.md) yer alır.
+
+| 100 sahnelik tarama | Çözünürlük | ONNX çağrısı | ONNX P50 / P95 | Rapor yazımı hariç |
+|---|---|---:|---:|---:|
+| Karma | 640 × 360 | 85 | 19,30 / 20,70 ms | 8,47 sn |
+| Siyah nokta | 960 × 540 | 100 | 18,63 / 20,28 ms | 10,69 sn |
+| Delik ve boya | 1920 × 1080 | 83 | 18,90 / 20,37 ms | 23,89 sn |
+
+**Delik ve boya.** Original 50 deliğin 39'unu ve 50 boyanın 14'ünü doğru sınıflandırdı. Guard'da sayılar 37 ve 14 oldu. 28 siyah boyanın 19'u Original, 18'i Guard tarafından delik olarak etiketlendi. Ters yönde hata bu taramada görülmedi. Karma deneydeki 29 sağlam karede iki mod da 25 sağlam ve dört inceleme uyarısı verdi. İki mod arasında daha düşük yanlış alarm oranı gösterilemedi.
+
+**Siyah noktalar.** 100 fiziksel izden 84'ü ROI ile kesişti. Aday eşleşmesi fiziksel izlerde 23/100, ROI ile kesişenlerde 23/84 oldu. 0,1–0,75 mm grubunda 0/52, 1 mm'de 2/8, 1,5 mm'de 5/8, 2 ve 3 mm'de ayrı ayrı 8/8 bulundu. Bu deneyde 6 mm tahmini lens, 5 ms pozlama, 10 mm/sn hareket ve her yükseklikte yeniden netleme kullanıldı. 2 mm, bu koşullarda tüm tekrarların geçtiği en küçük denenmiş çaptır.
+
+**Yükseklik ve ışık.** Delik ve boya taramasında Original için 130 mm grubunda 13/20, bağıl ışık 1,25 grubunda 15/20 doğru sınıf elde edildi. Işık 1,55 olduğunda sonuç 1/20'ye düştü. Başka özellikler de değiştiği için iki iyi görünen ayarı birlikte optimum kabul etmeyin.
+
+## Zamanlama ve kayıt
+
+**Native** modunda süreler bilgisayarda ölçülür. **Gemstone** modunda [physics.py](physics.py) kamera yakalama, aktarım, kuyruk, ön işlem, çıkarım, son işlem ve gösterim zamanlarını simüle eder. Tek bir ekran güncellemesine birden fazla olay sığarsa son tamamlanan karar gösterilir. Simüle edilmiş olay sayısı fiilen çalışmış ONNX sayısından farklı olabilir.
+
+Önceki prototipte aktarılan yaklaşık 26–30 FPS ve 1,5 sn karar aralığı başlangıç referansıdır. 1 cm/sn hızda iki karar arası yaklaşık 15 mm, 12 cm/sn hızda 180 mm'dir. 130 mm yükseklik, 6,287 mm sensör eni ve 6 mm lens varsayımında boyuna görüş yaklaşık 76,6 mm'dir. Yüksek hızda görünür bir kusur iki karar arasında tamamen geçebilir. **43 numaralı senaryo** bu olayı 2 sn karar aralığıyla dener.
+
+120 sanal saniyede nominal yükte 80 olay ve 76,5 °C, iki kat yükte 42 olay ve 90,2 °C hesaplandı. Bu sıcaklıklar gerçek Gemstone ölçümü değildir.
+
+- Sunucu aynı kaynaktan JSON istekleri alır. `/tick` saati ilerletir, `/meta` oturumları listeler, `/replay` kayıtlı kareyi açar, `/media` seçilmiş dosya karesini analiz eder, `/bench` taramayı çalıştırır. Kod [server.py](server.py) içindedir.
+- Oturumlar `runs/S…/` altında `meta.json`, zaman damgalı PNG ve JSON çiftleriyle tutulur. Gecikmeli sonuçlarda `analysisSource` ayrı `analysis/` görüntüsünü gösterebilir. Canlı önizleme JPEG, kayıt PNG'dir.
+- `.\simulation\replay.ps1 -Session S…` komutunda gerçek klasör adını kullanın. Açık sunucuda Kayıtlar sekmesini tercih edin. Yeniden analiz temiz bir Guard geçmişiyle başlar. Bir kareden zamansal uyarıların tamamı yeniden üretilemez.
+- Ayar JSON'u oturum geçmişini taşımaz. `runs/`, `.venv/`, `node_modules/`, `dist/` ve yerel donanım çıktısı Git dışında kalır. **Yeni klonda eski oturumlar bulunmaz.** Tekrar üretim için hedef, tohum, sahne sırası, model özeti ve Git sürümünü kaydedin.
+
+## Testler
+
+```powershell
+# Depo kökünde
+.\simulation\03-Testleri-Calistir.bat
+Push-Location simulation
+.\.venv\Scripts\python.exe -X utf8 verify.py
+.\.venv\Scripts\python.exe -X utf8 ui_check.py
+Pop-Location
+```
+
+| Test grubu | İlk teslimdeki sonuç |
+|---|---|
+| [Optik](test_optics.py) | 10/10 |
+| [Mekanik ve zamanlama](test_physics.py) | 9/9 |
+| [Üretim adaptörü](test_production.py) | 5/5. Altı görüntüde üç modun skorları, harita, kutular, adaylar ve kararlar doğrudan üretim çağrısıyla karşılaştırıldı. |
+| [Kayıt ve ölçüm](test_sessions.py) | 5/5 |
+| [Tarayıcı akışı](ui_check.py) | Chrome ve Playwright ile 1366 × 768 ve 1920 × 1080 geçti. Test ekran görüntülerini yeniler. |
+| [Mevcut üretim testleri](../youthx-gemstone/takimlar/youthx/tests/) | Windows'ta 42/51. Sekiz hata, bir başarısız beklenti. Komut ve tanılama [test raporunda](TEST_REPORT.md). |
+
+Üretim testlerinde Windows saat çözünürlüğü, POSIX soket ve C derleyici beklentileri, açık geçici dosya üzerinde yeniden adlandırma sorunları görüldü. Tanılama için farklı saatle alınan 47/51 sonucu başlangıç ölçümünün yerine geçmez. Test beklentilerini gevşetmeyin. Bir model hatasını doğru kaydeden simülasyon testi geçebilir.
+
+## Sonraki işler
+
+Aşağıdaki sıra mevcut bulgulara dayanan geliştirme önerisidir. Ayrıntılı [sınırlar](LIMITATIONS.md), [kalibrasyon akışı](CALIBRATION.md) ve [uygulama durumu](IMPLEMENTATION_STATUS.md) birlikte okunmalıdır.
+
+| Öncelik | Deney | Başarıyı nasıl değerlendirmeli? |
+|---|---|---|
+| 1 | Aynı kaynak PNG'de üretim önizlemesi ile yüksek çözünürlüklü küçük nokta adaylarını karşılaştırın. | Çap ve yükseklik bazında eşleşme, sağlam kare başına yanlış alarm ve P95 işlem süresi. Üretim ayarını koruyun. |
+| 2 | Aynı delik ve boya örneğini, konumu ve tohumu sabit tutarak alt ışık açık ve kapalı çekin. | Siyah boya → delik hatası azalırken kaç gerçek delik ve durdurma kayboluyor? Eşlenmiş iki görüntüyü tek fiziksel örnek sayın. |
+| 3 | Lens tozu ve kumaş izini ileri, duruş ve geri çekiş dizilerinde izleyin. | Gerçek görüntü hareketinden yararlanın. Simülatörün gerçek hızını algoritmaya vermeyin. Durgun kumaşta belirsizliği ayrıca ölçün. |
+| 4 | Gemstone modunda gecikme ve hız taraması yapın. | Kameraya hiç girmeyen, ROI dışında kalan ve karar aralığında kaçan kusurları ayırın. Olay sayısını gerçek çıkarım sayısıyla karşılaştırın. |
+| 5 | Kart geri geldiğinde cetvel, temiz kumaş, boş zemin, delik, boya ve nokta örnekleri toplayın. | Ölçülen görüş, ton, doku, netlik, gecikme ve sıcaklıkları sentetik dağılımla karşılaştırın. Gerçek test verisini kalibrasyondan ayrı tutun. |
+
+**Bilinen açıklar.** Prototip fotoğrafı elde olmadığından 600 × 300 mm taban, 150 mm kumaş eni, 130 mm kamera yüksekliği ve 50 × 200 mm makara tahmindir. Kumaşın lif bileşimi ve iplik numarası bilinmiyor. Mekanik model tek modlu sarkma yaklaşımı kullanıyor. Tam katlanma ve öz temas, fiziksel Bayer/ISP zinciri, ölçülmüş LED dağılımı, tüm zamansal hata kategorileri, gelişmiş doku yöntemleri ve üretim eşikleri için kapsamlı optimizasyon tamamlanmadı. Arayüz JavaScript ve HTTP kullanıyor. CPU üzerindeki ONNX ile GPU arasında doğruluk karşılaştırması yapılmadı.
+
+## Claude ile devam
+
+Aşağıdaki metni yetkili yerel çalışma kopyasına erişen Claude oturumuna başlangıç talimatı olarak verebilirsiniz.
+
+```text
+YouthX Digital Twin projesini devral. Türkçe çalış. Önce git status -sb ve
+git log -5 --oneline ile açık dalı ve kullanıcı değişikliklerini doğrula.
+Beklenen dal codex/youthx-digital-twin. Kök README.md, simulation/README.md,
+LIMITATIONS.md, FAILURE_ANALYSIS.md ve TEST_REPORT.md dosyalarını oku.
+
+Hedef Windows'ta ham krem süprem üzerinde gerçek Color v2 INT8 modelinin
+hatalarını yeniden üretmek. Üretim PairDetector, PairReview ve black_spots
+kodunu doğrudan kullan. Ağırlıkları, veri setini, kartı ve üretim
+varsayılanlarını değiştirme. Eğitim, force push veya otomatik merge yapma.
+Özel kodu, kayıtları ve görüntüleri dış servislere yükleme.
+
+İlk olarak modeli doğrula, simülasyon testlerini çalıştır, README'deki
+26, 55 ve 69 numaralı sahneleri tekrar üret. Fark varsa önce sürüm, girdi,
+ön işleme, ROI ve tohumları karşılaştır. Kullanıcının yeni hedefi varsa
+onu önceliklendir. Aksi halde ilk öneri, 320 × 180 önizlemede kaçan
+küçük siyah noktalar için yüksek çözünürlüklü deneysel aday karşılaştırması.
+
+Her yönteme aynı görüntüleri ver. Etiket ve kusur konumlarını yalnız
+değerlendirmede kullan. Aynı fiziksel kusuru bir kez say. Ayar seçimini
+ayrı kalibrasyon tohumlarıyla yap. Bağımsız testte yanlış alarm, kaçırma,
+kararsızlık ve işlem süresini birlikte raporla. Ölçülen PC performansını,
+tahmini kart zamanlamasını ve saha sonuçlarını ayrı tut. Çalıştırmadığın
+testleri yaz, açık sorunları saklama ve belgeleri güncelle.
+```
+
+[Operatör kılavuzu](USER_GUIDE_TR.md) · [Mimari](ARCHITECTURE.md) · [Geliştirme](DEVELOPMENT.md) · [Donanım](HARDWARE_PROFILE.md) · [Üretim inceleme kuralları](../youthx-gemstone/takimlar/youthx/REVIEW.md) · [Ana README](../README.md)
