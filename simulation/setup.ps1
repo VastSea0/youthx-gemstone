@@ -14,4 +14,7 @@ if($LASTEXITCODE){exit 1}
 npm.cmd ci
 if($LASTEXITCODE){exit 1}
 .\hardware.ps1
+.\.venv\Scripts\python.exe -X utf8 verify.py
+if($LASTEXITCODE){exit 1}
 .\test.ps1
+

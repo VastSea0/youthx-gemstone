@@ -1,0 +1,185 @@
+"""Single local operator, one physics clock, no hardware access."""
+import base64, json, re, sys, threading, webbrowser, traceback
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from time import perf_counter
+from uuid import uuid4
+import cv2 as cv
+import numpy as np
+from analysis_lab import analyze
+from evaluation import match
+from physics import Machine
+from optics import render,geometry
+from meta import metadata,ROOT,RUNS
+
+cv.setNumThreads(4)
+
+
+def session(name):
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,80}',name):
+        raise ValueError('Geçersiz kayıt')
+    return RUNS/name
+
+
+class Lab:
+    def __init__(self):
+        self.machine=Machine()
+        self.frame=None
+        self.last=None
+        self.count=0
+
+    def tick(self,q):
+        if q.get('reset'):
+            self.__init__()
+        p=q['p']
+        if p.get('res',640) not in [320,640,960,1280,1920]:
+            raise ValueError('Çözünürlük')
+        self.machine.drag(*q.get('drag',[0,0]))
+        if q.get('resume'):
+            self.machine.resume()
+        state=self.machine.advance(min(q['dt'],5),p)
+        data=dict(state=state,p=p,defects=q['defects'])
+        if p.get('offline'):
+            self.last=self.frame=None
+            return dict(data,status='Kamera bağlı değil')
+        self.count+=1
+        if p.get('dropEvery') and self.count%p['dropEvery']==0:
+            return dict(data,status='Kare kaybı')
+        if not p.get('freeze') or self.frame is None:
+            self.frame,self.truth=render(p,q['defects'],state['x'],state['lateral'],state['v'],state['t'],p['seed'])
+            self.capture=state['t']
+        data.update(truth=self.truth,capture=self.capture,scale=geometry(p)[2])
+        if p.get('halt'):
+            self.last=None
+        elif not p.get('gemstone'):
+            self.last=self.process(self.frame,data,p)
+        elif state['event'] and (not self.last or self.last['time']!=state['event']['t']):
+            e=state['event']
+            im,truth=render(p,q['defects'],e['x'],e['lateral'],e['v'],e['t'],p['seed'])
+            self.last=self.process(self.frame if p.get('freeze') else im,
+                                   dict(data,truth=self.truth if p.get('freeze') else truth,capture=e['t']),p)
+        if self.last and self.last['stop'] and p.get('mode')=='motor' and p.get('autoStop'):
+            self.machine.stop()
+        data.update(result=self.last,status='Donuk kare' if p.get('freeze') else 'Canlı')
+        if q.get('record'):
+            path=session(q['record'])
+            path.mkdir(exist_ok=True)
+            if not (path/'meta.json').exists():
+                (path/'meta.json').write_text(json.dumps(metadata()))
+            name=path/str(self.count).zfill(9)
+            name.with_suffix('.png').write_bytes(cv.imencode('.png',self.frame)[1].tobytes())
+            name.with_suffix('.json').write_text(json.dumps(data))
+        return dict(data,image=encode(self.frame))
+
+    def process(self,im,data,p):
+        r=analyze(im,p)
+        preview=im.copy()
+        from production import predict
+        model=predict(im,p,stream=self,captured=data['capture'])
+        experimental=p.get('algorithm')=='Experimental'
+        active=r if experimental else model
+        for box in active['boxes']:
+            cv.rectangle(preview,box,(0,70,255),2)
+        for box in model['spots']:
+            cv.rectangle(preview,box,(0,210,255),2)
+        cv.rectangle(preview,active['roi'],(100,210,100),1)
+        return dict(r,time=data['capture'],preview=encode(preview),model=model,
+                    stop=bool(r['count']) if experimental else model['stop'],
+                    metrics=match(data['truth'],active['boxes'],data['scale']))
+
+
+def encode(im):
+    return 'data:image/jpeg;base64,'+base64.b64encode(cv.imencode('.jpg',im,[1,94])[1]).decode()
+
+
+def replay(q):
+    path=session(q['id'])
+    frames=sorted(path.glob('*.png'))
+    frame=frames[q['index']]
+    data=json.loads(frame.with_suffix('.json').read_text())
+    im=cv.imdecode(np.frombuffer(frame.read_bytes(),np.uint8),1)
+    if q.get('p'):
+        data['result']=Lab().process(im,data,q['p'])
+    return dict(data,image=encode(im),total=len(frames))
+
+
+lab=Lab()
+lock=threading.Lock()
+busy=threading.Lock()
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args):
+        super().__init__(*args,directory=str(ROOT/'dist'))
+
+    def log_message(self,*args):
+        pass
+
+    def do_GET(self):
+        m=re.fullmatch(r'/reports/([a-zA-Z0-9_-]+)/(report\.(?:csv|json|pdf|html)|(?:raw-)?[0-9]+\.png)',self.path)
+        if m:
+            self.directory=str(session(m[1]))
+            self.path='/'+m[2]
+        super().do_GET()
+
+    def do_POST(self):
+        host='127.0.0.1:'+str(self.server.server_port)
+        if (self.headers.get('Host')!=host or self.headers.get('Origin','http://'+host)!='http://'+host
+                or self.headers.get_content_type()!='application/json'):
+            return self.send_error(403)
+        try:
+            n=int(self.headers['Content-Length'])
+            if n>12000000:
+                return self.send_error(413)
+            q=json.loads(self.rfile.read(n))
+            if self.path=='/tick':
+                with lock:
+                    out=lab.tick(q)
+            elif self.path=='/reports':
+                out=[d.name for d in RUNS.iterdir() if (d/'report.json').exists()]
+            elif self.path=='/meta':
+                out=dict(metadata(),sessions=[d.name for d in RUNS.iterdir() if d.is_dir() and (d/'meta.json').exists()])
+            elif self.path=='/replay':
+                out=replay(q)
+            elif self.path=='/media':
+                im=cv.imdecode(np.frombuffer(base64.b64decode(q['image'].split(',')[1]),np.uint8),1)
+                from production import predict
+                out=dict(analyze(im,q['p']),model=predict(im,q['p']))
+            elif self.path=='/bench':
+                from bench import run
+                with busy:
+                    out=run(min(10000,max(1,int(q['n']))),int(q['seed']),q['target'])
+            elif self.path=='/stop':
+                out={}
+                threading.Thread(target=self.server.shutdown).start()
+            else:
+                return self.send_error(404)
+            self.reply(out)
+        except (ConnectionResetError,BrokenPipeError):
+            pass
+        except Exception as exc:
+            traceback.print_exc()
+            self.reply(dict(error=str(exc)))
+
+    def reply(self,out):
+        body=json.dumps(out,allow_nan=False).encode()
+        self.send_response(200)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+if __name__=='__main__':
+    port=ROOT/'port.txt'
+    with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
+        url='http://127.0.0.1:'+str(server.server_port)
+        port.write_text(str(server.server_port))
+        print(url,flush=True)
+        if '--silent' not in sys.argv:
+            webbrowser.open(url+('#'+sys.argv[1] if len(sys.argv)>1 else ''))
+        try:
+            server.serve_forever()
+        finally:
+            if port.read_text()==str(server.server_port):
+                port.unlink()
+
