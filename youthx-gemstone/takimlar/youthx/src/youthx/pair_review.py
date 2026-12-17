@@ -1,6 +1,8 @@
 """Optional Color v2 abstention rules. Never assign a new defect class."""
 import numpy as np
 
+from youthx.black_spots import black_spots
+
 
 def _near(a, b):
     return max(abs(i-j) for i, j in zip(a, b)) <= 2
@@ -41,9 +43,11 @@ def _dark_patch(area, peak):
 class PairReview:
     def __init__(self):
         self.previous = None
+        self.spots = ()
 
     def check(self, frame, area, logits, scores, thresholds, decision):
         previous, self.previous = self.previous, None
+        self.spots = ()
         if decision.error:
             return decision.error
         if frame.surface != "fabric":
@@ -51,9 +55,12 @@ class PairReview:
         hole, spray, ink, obstruction = scores
         paint = 1 if spray >= ink else 2
         peaks = [np.unravel_index(c.argmax(), c.shape) for c in logits.transpose(2,0,1)]
+        self.spots = black_spots(area)
         if not decision.hits:
             if obstruction >= .45:
                 return "Olası nesne · Tekrar gösterin"
+            if self.spots:
+                return "Siyah nokta adayı · Tekrar inceleyin"
             if max(hole-thresholds[0], max(spray, ink)-thresholds[1]) >= -.04:
                 return "Sınırda iz · Tekrar gösterin"
             return ""
