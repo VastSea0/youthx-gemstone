@@ -71,7 +71,7 @@ def material_bounds(gray):
     return edge(columns), width - edge(columns[::-1])
 
 
-def _regions(mask, strength, minimum):
+def _regions(mask, strength, minimum, *, min_area=12, min_span=5):
     # Join overlapping horizontal runs in adjacent rows with 8-connectivity.
     transitions = np.diff(np.pad(mask, ((0, 0), (1, 1))), axis=1)
     row_numbers, columns = np.nonzero(transitions)
@@ -123,7 +123,7 @@ def _regions(mask, strength, minimum):
     return [
         Region(int(left), int(top), int(right), int(bottom), peak)
         for left, top, right, bottom, area, peak in groups.values()
-        if area >= 12 and max(right - left, bottom - top) >= 5 and peak >= minimum
+        if area >= min_area and max(right - left, bottom - top) >= min_span and peak >= minimum
     ]
 
 
