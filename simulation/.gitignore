@@ -1,0 +1,12 @@
+.tools/
+.venv/
+node_modules/
+dist/
+__pycache__/
+runs/
+*.pid
+*.log
+hardware.json
+port.txt
+*.local.*
+
