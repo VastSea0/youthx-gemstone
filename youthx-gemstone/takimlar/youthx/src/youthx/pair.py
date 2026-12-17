@@ -129,17 +129,42 @@ class PairDetector:
         opts.add_session_config_entry("session.intra_op.allow_spinning","0")
         self.net = ort.InferenceSession(str(root/"pair-int8.onnx"),opts,providers=["CPUExecutionProvider"])
         self.result = None
+        mode = root / "review.mode"
+        self.mode = mode.read_text().strip() if mode.is_file() else "off"
+        if self.mode in ("shadow", "guard"):
+            from youthx.pair_review import PairReview
+            self.review = PairReview()
+        else:
+            self.mode = "off"
 
     def predict(self,frame):
         from PIL import Image
         x,y,w,h = self.station.roi
         area = frame.pixels[y:y+h,x:x+w]
         if frame.surface=="foreign" or not 30 < area[::4,::4,1].mean() < 249:
+            if self.mode != "off":
+                self.review.previous = None
             return Decision(frame,error="Kumaşı kadraja alın")
         im = Image.fromarray(area).resize((196,196),Image.Resampling.BICUBIC)
         rgb = np.asarray(im,np.float32).transpose(2,0,1)[None]
         logits = self.net.run(None,{"rgb":rgb})[0]
-        return classify(frame,logits,self.thresholds,self.station.roi)
+        base = classify(frame,logits,self.thresholds,self.station.roi)
+        if self.mode == "off" or logits.shape != (14,14,4):
+            return base
+        try:
+            scores = patch_scores(logits)
+            reason = self.review.check(frame, area, logits, scores, self.thresholds, base)
+            print(f"Review #{frame.number} {self.mode} delik/sprey/renk/nesne="
+                  f"{scores.round(3).tolist()} temel={base.error or base.flags} "
+                  f"inceleme={reason or '-'}", flush=True)
+        except Exception as exc:
+            self.review.previous = None
+            print(f"Review hatası: {exc}", flush=True)
+            reason = "İnceleme hatası"
+        if self.mode == "guard" and reason and not base.error:
+            prefix = "DURDUR · " if base.hits else ""
+            return Decision(frame, error=prefix + reason)
+        return base
 
     def run(self):
         last = None
