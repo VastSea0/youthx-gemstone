@@ -85,3 +85,27 @@ Black hat ile tüm tekrarların geçtiği en küçük denenmiş çap 0,3 mm. Ara
 | Delik ve boya · e5e95195935c4972b2158cf8ce6a3878 | 23,89 | 18,90 / 20,37 |
 
 Color v2 INT8 SHA-256 değeri 51ab05a717ddcf865dacfa384025186b07e7dafe45f610b8059019c1d461a517. Rapor dosyaları yereldir ve Git dışında bırakılmıştır.
+
+## Tam yüzey karşılaştırması
+
+17 Aralık 2026 tarihli deneyde her satır ayrı bir ölçümdür. Tohum 42 için önceki üç koşunun 300 sahnesinde kamera parametreleri, kusurlar, görünür etiketler, Original ve Guard kararları ve üretim nokta kutuları önceki raporlarla bire bir eşleşti. Geliştirme sırasında bu grubu inceledik. Tohum 731 ile aynı üreticiden ayrı bir kontrol grubu oluşturduk. Her iki yöntem her sahnede aynı kaynak görüntüyü aldı.
+
+| Deney | Tohum | Original | Guard | Tam yüzey |
+|---|---:|---:|---:|---:|
+| Nokta, 960 × 540 | 42 | 23/100 | 23/100 | 81/100 |
+| Nokta, 1920 × 1080 | 42 | 23/100 | 23/100 | 93/100 |
+| Nokta, 1920 × 1080 | 731 | 16/100 | 16/100 | 91/100 |
+| Delik, 1920 × 1080 | 42 | 39/50 | 37/50 | 43/50 |
+| Boya, tüm renkler | 42 | 14/50 | 14/50 | 50/50 |
+| Siyah boyayı delik sayma | 42 | 19/28 | 18/28 | 0/28 |
+| Delik, 1920 × 1080 | 731 | 39/50 | 36/50 | 42/50 |
+| Boya, tüm renkler | 731 | 17/50 | 17/50 | 50/50 |
+| Siyah boyayı delik sayma | 731 | 17/26 | 16/26 | 0/26 |
+
+Nokta ölçümü konum eşleşmesini sayar. 1080p'de 0,2–3 mm aralığında 180/180, 0,1 mm'de 4/20 eşleşme oldu. 1,5–3 mm aralığındaki 60 nokta aynı zamanda boya etiketi aldı. Boya ve delikte üretim için kare sınıfı, Tam yüzey için sınıf ve konum birlikte arandı. Tam yüzeyde 15 delik belirsiz kaldı. Sentetik pigment, krem örgünün renk oranlarını koruyor. Nötr zemin bu ayrımı kolaylaştırıyor. Gerçek siyah boya ile açıklık tek RGB karede aynı görünebilir. Fiziksel doğrulama için arka ışık açık ve kapalı çekimlerle bağımsız ölçüm gerekir.
+
+Karma 640 × 360 deneyinde 29 sağlam karenin tamamında yeni yöntem boş sonuç verdi. Delik eşleşmesi 7/16, boya 8/13 oldu. Gölge deneyinde 100 sağlam karede 0 yanlış kutu vardı, ancak beşinde kumaş seçilemedi ve duruş istendi. Ayrı çalışan deneyler sırasında yalnız tarayıcının 1080p P95 süresi 11,83–15,12 ms arasında ölçüldü. Oluşturma, ONNX, aktarım ve arayüz buna dahil değildir.
+
+**Kenar testi** için simülasyon klasöründe `.venv\Scripts\python.exe test_surface.py` çalıştırın. 36 adet 1080p karede en, kayma, açı, ışık ve zemin tonu değişti. Geometrik referans sadece ölçümde kullanıldı. Kumaşın 51.083.304 pikselinden 82.853'ü dışarıda kaldı. Kapsama %99,84 oldu. Maskeye giren zemin pikseli 0, kenardan 2 mm içerideki 0,5 mm noktalarda eşleşme 72/72, ek kutu 0 oldu.
+
+Yeniden üretmek için `bench.py 100 42` komutuna sırayla `spot`, `spot-hd`, `hole-vs-paint`, `mixed` ekleyin. Kontrol grubu için `bench.py 100 731` ile `spot-hd`, `hole-vs-paint`, `shadow` kullanın. Her koşunun satır bazında sonuçları yerel runs dizinindedir.

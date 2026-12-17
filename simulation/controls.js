@@ -1,9 +1,9 @@
 export const groups = {
   "Kamera ve lens": [
-    ["height", "Yükseklik · mm", 130, 60, 350],
+    ["height", "Yükseklik · mm", 150, 60, 350],
     ["lens", "Odak · mm", 6, 2, 50, 0.1],
     ["sensor", "Sensör · mm", 6.287, 2, 15, 0.001],
-    ["focus", "Netlik · mm", 130, 60, 400],
+    ["focus", "Netlik · mm", 150, 60, 400],
     ["fstop", "Diyafram", 2.8, 1, 16, 0.1],
     ["exposure", "Pozlama · ms", 5, 0.1, 100, 0.1],
     ["gain", "Kazanç", 1, 0.1, 10, 0.1],
@@ -117,9 +117,9 @@ export const defaults = {
   speed: 1,
   direction: 0,
   mode: "manual",
-  res: 640,
+  res: 1920,
   gemstone: 0,
-  algorithm: "Original",
+  algorithm: "Tam yüzey",
   method: "hat",
   ...Object.fromEntries(
     Object.values(groups)

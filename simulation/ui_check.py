@@ -2,7 +2,6 @@ from playwright.sync_api import sync_playwright
 from server import Handler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
-import json
 
 
 def run():
@@ -39,7 +38,11 @@ def run():
             return d
 
         try:
-            tick(4)
+            initial = tick(4)
+            assert initial["p"]["res"] == 1920
+            assert initial["result"]["surface"]["fraction"] > 0.9
+            assert not initial["result"]["surface"]["clipped"]
+            assert not initial["result"]["stop"]
             shot("laboratuvar")
             print(
                 "GPU",
@@ -53,6 +56,10 @@ def run():
             assert tick(4)["state"]["v"] < 0
             page.click("#reset")
             click("Kamera ve lens")
+            click("115")
+            assert tick()["result"]["surface"]["clipped"]
+            click("Eni sığdır")
+            assert not tick()["result"]["surface"]["clipped"]
             click("150")
             assert tick()["p"]["height"] == 150
             click("Kamera ve lens")

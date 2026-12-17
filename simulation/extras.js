@@ -87,7 +87,7 @@ export async function extras(tab, el, api) {
 function experiments(body, $, handle, api, call, hunter) {
   body.innerHTML = `<p>Color v2 INT8 · Tek karelik sentetik sahnelerde Original ve Guard kararları ile deneysel adayları karşılaştırın. Sahne aktarımı hareketi sıfırlar. İlk görüntü hız ve bulanıklık açısından farklı olabilir.</p>
     <div class="flex"><select class="target"><option value="mixed">Karışık koşullar</option>
-    <option value="hole-vs-paint">Delik ve boya</option><option value="spot">Siyah nokta sınırı</option>
+    <option value="hole-vs-paint">Delik ve boya</option><option value="spot">Siyah nokta · 960 px</option><option value="spot-hd">Siyah nokta · 1920 px</option>
     <option value="dust">Lens tozu</option><option value="shadow">Gölge</option><option value="optimize">Eşik optimizasyonu</option></select>
     <label>Adet <input type="number" class="n" required min="1" max="10000" value="50"></label>
     <label>Tohum <input type="number" class="seed" required min="0" max="2147483647" value="42"></label>
@@ -212,6 +212,26 @@ function experiments(body, $, handle, api, call, hunter) {
       summary.append(n);
       return n;
     }
+    for (const [name, q] of Object.entries(data.surface || {})) {
+      line(name + " · " + q.n + " karede doğru eşleşme", "h3");
+      line(
+        "Original " +
+          q.original +
+          " · Guard " +
+          q.guard +
+          " · Tam yüzey " +
+          q.surface +
+          " · Ek kutu " +
+          q.extraBoxes,
+      );
+      if (q.bySize)
+        line(
+          Object.entries(q.bySize)
+            .sort(([a], [b]) => Number(a) - Number(b))
+            .map(([size, v]) => size + " mm " + v.join(" → "))
+            .join("  /  "),
+        );
+    }
     for (const key of ["original", "guard"]) {
       const rows = Object.entries(prod[key]).filter(
         ([, q]) => Object.keys(q).length,
@@ -303,7 +323,8 @@ async function replay(body, $, handle, api, call, root) {
       (recalc ? "Yeni analiz" : "Kayıt") +
       " · " +
       (r
-        ? "Original " +
+        ? (r.surface ? "Tam yüzey · " + r.surface.label + " / " : "") +
+          "Original " +
           r.model?.original +
           " · Guard " +
           r.model?.guard +
@@ -536,15 +557,22 @@ function media(body, $, handle, api, call, root) {
     });
     ctx.strokeStyle = "#ffbf36";
     ctx.lineWidth = 2;
-    for (const b of result.boxes) ctx.strokeRect(...b);
+    if (result.surface) {
+      const overlay = new Image();
+      overlay.src = result.preview;
+      await overlay.decode();
+      ctx.drawImage(overlay, 0, 0);
+    } else for (const b of result.boxes) ctx.strokeRect(...b);
     msg.textContent =
       canvas.width +
       " × " +
       canvas.height +
       " px · " +
-      result.count +
-      " deneysel aday · " +
-      num(result.ms) +
+      (result.surface
+        ? result.surface.label + " · Ölçek kamera ayarından tahmini"
+        : result.count + " deneysel aday") +
+      " · " +
+      num(result.surface?.ms ?? result.ms) +
       " ms · İki noktaya tıklayarak piksel mesafesini ölçün.";
     msg.textContent +=
       " Original · " +

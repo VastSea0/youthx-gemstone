@@ -1,12 +1,19 @@
 """Single local operator, one physics clock, no hardware access."""
 
-import base64, json, re, sys, threading, webbrowser, traceback
+import base64
+import json
+import re
+import sys
+import threading
+import webbrowser
+import traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from time import time_ns, monotonic
 from collections import deque
 import cv2 as cv
 import numpy as np
 from analysis_lab import analyze
+from surface_scan import scan, overlay
 from evaluation import match, Track
 from physics import Machine
 from optics import render, geometry, placement
@@ -149,12 +156,28 @@ class Lab:
         self.analysis_frame = im
         self.analysis_data = {k: data[k] for k in ("capture", "truth", "scale")}
         r = analyze(im, p)
-        preview = im.copy()
+        full = p.get("algorithm") == "Tam yüzey"
+        surface = None
+        if full:
+            surface, mask = scan(im, data["scale"])
+            preview = overlay(im, surface, mask)
+        else:
+            preview = im.copy()
         from production import predict
 
         model = predict(im, p, stream=self, captured=data["capture"])
         self.track.evaluate(data["capture"], data["truth"], model, data["scale"])
         experimental = p.get("algorithm") == "Experimental"
+        if full:
+            return dict(
+                r,
+                time=data["capture"],
+                preview=encode(preview),
+                model=model,
+                surface=surface,
+                stop=bool(surface["boxes"]) or not surface["fraction"],
+                metrics=match(data["truth"], surface["boxes"], data["scale"]),
+            )
         active = r if experimental else model
         for box in active["boxes"]:
             cv.rectangle(preview, box, (0, 70, 255), 2)
@@ -261,6 +284,12 @@ class Handler(SimpleHTTPRequestHandler):
                 from production import predict
 
                 out = dict(analyze(im, q["p"]), model=predict(im, q["p"]))
+                if q["p"].get("algorithm") == "Tam yüzey":
+                    scale = geometry(dict(q["p"], res=im.shape[1]))[2]
+                    surface, mask = scan(im, scale)
+                    out.update(
+                        surface=surface, preview=encode(overlay(im, surface, mask))
+                    )
             elif self.path == "/bench":
                 from bench import run
 
@@ -274,7 +303,7 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 return self.send_error(404)
             self.reply(out)
-        except (ConnectionResetError, BrokenPipeError):
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             pass
         except Exception as exc:
             traceback.print_exc()

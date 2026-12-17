@@ -2,7 +2,7 @@
 
 **Kumaş İnceleme ve Simülasyon Laboratuvarı** · Windows 11 · Yerel çalışma · Color v2 INT8
 
-Bu laboratuvarın amacı, fiziksel prototipe erişim yokken gerçek karar yazılımının hangi koşullarda yanıldığını bulmaktır. Kumaşı, ışığı ve kamera arızalarını yazılım üretir. Delik ve boya kararlarını depodaki eğitilmiş model ve üretim kodu verir. **Saha başarısı henüz doğrulanmadı.**
+Bu laboratuvarın amacı, fiziksel prototipe erişim yokken gerçek karar yazılımının hangi koşullarda yanıldığını bulmaktır. Kumaşı, ışığı ve kamera arızalarını yazılım üretir. Tam yüzey modu kaynak görüntüyü tarar. Original ve Guard aynı kare üzerinde depodaki eğitilmiş modeli çalıştırır. **Saha başarısı henüz doğrulanmadı.**
 
 [Başlatma](#başlatma) · [Teknik devir](#teknik-devir) · [Üç hatayı yeniden üretme](#üç-hatayı-yeniden-üretme) · [Toplu deneyler](#toplu-deneyler) · [Testler](#testler) · [Sonraki işler](#sonraki-işler) · [Claude ile devam](#claude-ile-devam)
 
@@ -35,13 +35,13 @@ Kurulu Victus'ta **02** ile başlayın. Tarayıcı otomatik açılmazsa konsolda
 
 ## İlk oturum
 
-Başlangıçta manuel hareket, 1 cm/sn hedef hız, durgun kumaş, Native zamanlama ve Original karar seçilidir. Dengeli profil 640 × 360, Maksimum 1920 × 1080 üretir. Üretim hattı her ikisini de 320 × 180 önizlemeye indirir.
+Başlangıçta manuel hareket, 1 cm/sn hedef hız, durgun kumaş, Native zamanlama ve Tam yüzey seçilidir. Normal açılışta Maksimum profil, düşük donanım profilinde 320 px kullanılır. Dengeli profil 640 × 360, Maksimum 1920 × 1080 üretir. Üretim hattı her ikisini de 320 × 180 önizlemeye indirir.
 
 | İş | Nasıl yapılır? | Neye bakılır? |
 |---|---|---|
 | Kumaşı hareket ettirme | Space ile başlatın veya bırakın. W/S ileri ve geri, A/D yana, Shift hızlı çekiş. Kumaşı fareyle sürükleyebilirsiniz. | İlerleme mesafesi, sarım açısı ve hız |
 | Kareyi inceleme | P ile duraklatın, F ile tek fizik adımı ilerleyin, R ile sıfırlayın. | Canlı kare ve karar karesinin zamanı |
-| Kusur yerleştirme | Tür ve çap seçip kumaşa çift tıklayın. **+ Kusur ekle** boş yer bulur. Kamera görüntüsüne tek tıklayarak da konumu seçebilirsiniz. | Yeşil ROI, sarı siyah nokta adayları, kırmızı bulgu kutuları |
+| Kusur yerleştirme | Tür ve çap seçip kumaşa çift tıklayın. **+ Kusur ekle** boş yer bulur. Kamera görüntüsüne tek tıklayarak da konumu seçebilirsiniz. | Tam yüzeyde yeşil kumaş sınırı, sarı küçük iz, kırmızı delik, mavi boya, mor belirsiz iz |
 | Optiği değiştirme | Kamera yüksekliğini ve netlik mesafesini ayrı ayarlayın. LED, gölge ve alt ışığı sırayla değiştirin. | Ölçek, bulanıklık, netlik, karar ve skorlar |
 | Karşılaştırma | Algoritmalar sekmesini açın. Aynı karede Original ve Guard sonuçlarını inceleyin. | Sınıf, durdurma ve uyarı gerekçesi |
 | Deneyi saklama | Dışa aktar ile ayarları kaydedin. Zaman içindeki kareler için Kaydet ile kayıt başlatıp bitirin. | Kayıtlar sekmesinde kareyi seçin ve eşikleri değiştirerek yeniden analiz edin. |
@@ -76,6 +76,14 @@ Fiziksel sistem iki makaralı, manuel çekilen masaüstü prototiptir. Hedef tek
 | Ölçüm ve hata arama | [evaluation.py](evaluation.py), [bench.py](bench.py) | Etiketleri yalnız sonuç çıktıktan sonra kullanın. Tek kare ve fiziksel kusur sayımlarını ayırın. |
 | Kayıt, kalibrasyon ve rapor arayüzü | [extras.js](extras.js), [meta.py](meta.py) | Rapor kimliği, Git sürümü, model özeti ve donanım bilgilerini birlikte saklayın. |
 
+### Tam yüzey taraması
+
+**Kamera ve lens → Eni sığdır** düğmesi kumaş enini, yanal kaymayı, kamera dönüşünü ve odak uzaklığını kullanarak yükseklik ve netliği ayarlar. 150 mm kumaş için varsayılan yükseklik 150 mm, görüş yaklaşık 157 mm. Görüntünün sağ veya sol kenarında kumaş devam ediyorsa uyarı görünür. Yüksek hız, kare kaybı ve kayma nedeniyle rulonun tamamının tarandığı garanti edilemez. Gösterilen yüzde, görüntüdeki kumaş payıdır.
+
+[Tarayıcı](surface_scan.py) yalnızca kaynak piksellerini ve mm/px ölçeğini alır. Aydınlık kumaşın dış konturunu doldurur, iç delikleri korur ve zemine komşu bir piksellik şeridi dışlar. Yerel aydınlık düzeyine göre koyu bölgeleri kaynak çözünürlükte arar. Koyu çekirdekte kumaşın sıcak tonunun korunması boya, nötr çekirdek ve ölçülebilen kumaş tonu delik lehine kanıttır. Renk bilgisi yetersizse belirsiz iz verebilir. Levhaya açılan yırtıklar, koyu kumaşlar, parlak zemin, yoğun gölge ve değişen beyaz dengesi yanıltabilir. Bir iz bulunursa veya kumaş seçilemezse otomatik fren açık motor modunda duruş istenir.
+
+**Algoritmalar** sekmesinde izlerin ölçüsü, konumu ve karar gerekçesi bulunur. Küçük, koyu ve yuvarlak bölgeler 3,35 mm sınırına kadar ayrıca nokta adayı olarak sayılabilir. Bu nedenle küçük bir boya kutusu iki ölçümde de bulunabilir. ONNX skorları ve tekil üretim takibi sabit ROI karşılaştırmasına aittir. [Ölçümler ve sınırlar](FAILURE_ANALYSIS.md#tam-yüzey-karşılaştırması) bölümünde eski ve yeni sonuçlar yer alır.
+
 ### Bir kare modelden nasıl geçer?
 
 1. `Machine.advance(dt, p)` konumu, hızı, yanal kaymayı, makara yarıçaplarını ve sanal zamanı verir. Kusur kaydında `id`, `kind`, `x`, `y` ve `size` bulunur. Boyuna konum, gerilme öncesi yaklaşık `state.x - defect.x` kadardır.
@@ -96,6 +104,7 @@ Varsayılan delik eşiği 0,425 ve boya eşiği 0,500. Üretim kodundaki yabanc�
 
 | Mod | Operatörün aldığı sonuç |
 |---|---|
+| Tam yüzey | Varsayılan deneysel maske ve kaynak çözünürlükte aday taraması |
 | Original | Temel Color v2 kararı |
 | Shadow | Temel karar ve ayrı Guard önerisi. Durdurma ve kusur kutuları temel karardan gelir. |
 | Guard | İnceleme gerekçesi sınıfı geri çekebilir. Önceden bulunan kusur için DURDUR uyarısı korunabilir. |
@@ -138,13 +147,14 @@ Sunucuyu başlatmadan depo kökünden çalıştırabilirsiniz. `benchmark.ps1` k
 ```powershell
 .\simulation\benchmark.ps1 -Scenarios 100 -Seed 42
 .\simulation\hunt.ps1 -Target spot -Scenarios 100 -Seed 42
+.\simulation\hunt.ps1 -Target spot-hd -Scenarios 100 -Seed 42
 .\simulation\hunt.ps1 -Target hole-vs-paint -Scenarios 100 -Seed 42
 .\simulation\hunt.ps1 -Target dust -Scenarios 30 -Seed 57
 .\simulation\hunt.ps1 -Target shadow -Scenarios 30 -Seed 57
 .\simulation\hunt.ps1 -Target optimize -Scenarios 30 -Seed 57
 ```
 
-- **mixed** çeşitli görüntü koşullarını tarar. **spot** beş yükseklik ile on çapı döngüsel dener. **hole-vs-paint** tek delik ve tek boya sahnelerini sırayla üretir.
+- **mixed** çeşitli görüntü koşullarını tarar. **spot** 960 px ve **spot-hd** 1920 px genişlikte beş yükseklik ile on çapı döngüsel dener. **hole-vs-paint** tek delik ve tek boya sahnelerini sırayla üretir.
 - **dust** ve **shadow** sağlam yüzeyde yanlış alarm arar. Etkiyi ölçmek için aynı sahneyi yalnız ilgili parametre kapalıyken de çalıştırın.
 - **optimize** üç yöntem, üç kontrast eşiği ve iki minimum alan değerinden oluşan 18 kombinasyonu dener. Maliyet `5 × kaçırılan + fazla kutu`. Kalibrasyon ve test için tek ve çift tohumlar ayrılır. Otomatik üretim güncellemesi yapılmaz.
 - 1–10.000 sahne desteklenir. Önce 100 örnekle deneyin. Bütün hedeflerde aynı tohum dizisini kullanmak, taramaları bağımsız saha örnekleri haline getirmez.
@@ -159,6 +169,7 @@ Her koşu `simulation/runs/<kimlik>/` altında `report.json`, `report.csv`, `rep
 |---|---|
 | `meta`, `seed`, `target`, `n` | Kod ve model kimliği, ortam ve deney tanımı |
 | `production.original`, `production.guard` | Gerçek sınıfa göre kare kararlarının sayıları. Kararsızlıkları doğru sınıfa eklemeyin. |
+| `surface`, `surfaceMsP50P95` | Tam yüzey eşleşmeleri ve tarama süresi. `bySize` sırasıyla Original ve Tam yüzey eşleşme sayılarını verir. |
 | `production.spots` | Üretim siyah nokta adaylarının kutu eşleşmeleri |
 | `production.onnxCalls`, `production.onnxP50P95ms` | Gerçek ağ çağrısı sayısı ve yalnız ONNX çağrılarının süreleri |
 | `summary`, `systemRecall`, `comparison` | Deneysel aday performansı. `summary` ve `systemRecall` Black Hat içindir. Bunları Color v2 sınıflandırma başarısı diye aktarmayın. |
@@ -223,13 +234,13 @@ Aşağıdaki sıra mevcut bulgulara dayanan geliştirme önerisidir. Ayrıntıl�
 
 | Öncelik | Deney | Başarıyı nasıl değerlendirmeli? |
 |---|---|---|
-| 1 | Aynı kaynak PNG'de üretim önizlemesi ile yüksek çözünürlüklü küçük nokta adaylarını karşılaştırın. | Çap ve yükseklik bazında eşleşme, sağlam kare başına yanlış alarm ve P95 işlem süresi. Üretim ayarını koruyun. |
+| 1 | Yüksek çözünürlük karşılaştırmasını gerçek, etiketli kamera PNG’leriyle tekrarlayın. | Çap ve yükseklik bazında eşleşme, sağlam kare başına yanlış alarm ve P95 işlem süresi. Üretim ayarını koruyun. |
 | 2 | Aynı delik ve boya örneğini, konumu ve tohumu sabit tutarak alt ışık açık ve kapalı çekin. | Siyah boya → delik hatası azalırken kaç gerçek delik ve durdurma kayboluyor? Eşlenmiş iki görüntüyü tek fiziksel örnek sayın. |
 | 3 | Lens tozu ve kumaş izini ileri, duruş ve geri çekiş dizilerinde izleyin. | Gerçek görüntü hareketinden yararlanın. Simülatörün gerçek hızını algoritmaya vermeyin. Durgun kumaşta belirsizliği ayrıca ölçün. |
 | 4 | Gemstone modunda gecikme ve hız taraması yapın. | Kameraya hiç girmeyen, ROI dışında kalan ve karar aralığında kaçan kusurları ayırın. Olay sayısını gerçek çıkarım sayısıyla karşılaştırın. |
 | 5 | Kart geri geldiğinde cetvel, temiz kumaş, boş zemin, delik, boya ve nokta örnekleri toplayın. | Ölçülen görüş, ton, doku, netlik, gecikme ve sıcaklıkları sentetik dağılımla karşılaştırın. Gerçek test verisini kalibrasyondan ayrı tutun. |
 
-**Bilinen açıklar.** Prototip fotoğrafı elde olmadığından 600 × 300 mm taban, 150 mm kumaş eni, 130 mm kamera yüksekliği ve 50 × 200 mm makara tahmindir. Kumaşın lif bileşimi ve iplik numarası bilinmiyor. Mekanik model tek modlu sarkma yaklaşımı kullanıyor. Tam katlanma ve öz temas, fiziksel Bayer/ISP zinciri, ölçülmüş LED dağılımı, tüm zamansal hata kategorileri, gelişmiş doku yöntemleri ve üretim eşikleri için kapsamlı optimizasyon tamamlanmadı. Arayüz JavaScript ve HTTP kullanıyor. CPU üzerindeki ONNX ile GPU arasında doğruluk karşılaştırması yapılmadı.
+**Bilinen açıklar.** Prototip fotoğrafı elde olmadığından 600 × 300 mm taban, 150 mm kumaş eni, 150 mm kamera yüksekliği ve 50 × 200 mm makara tahmindir. Kumaşın lif bileşimi ve iplik numarası bilinmiyor. Mekanik model tek modlu sarkma yaklaşımı kullanıyor. Tam katlanma ve öz temas, fiziksel Bayer/ISP zinciri, ölçülmüş LED dağılımı, tüm zamansal hata kategorileri, gelişmiş doku yöntemleri ve üretim eşikleri için kapsamlı optimizasyon tamamlanmadı. Arayüz JavaScript ve HTTP kullanıyor. CPU üzerindeki ONNX ile GPU arasında doğruluk karşılaştırması yapılmadı.
 
 ## Claude ile devam
 

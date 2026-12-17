@@ -29,7 +29,7 @@ def sample(i, seed, target, calibration=False):
     kind = pick(["spot", "clean", "clean", "hole", "paint", "thread", "oil"])
     if target in ("shadow", "dust"):
         kind = "clean"
-    if target == "spot":
+    if target in ("spot", "spot-hd"):
         kind = "spot"
     h = pick(HEIGHTS)
     size = pick(SIZES if kind == "spot" else [1, 2, 4, 8])
@@ -51,7 +51,7 @@ def sample(i, seed, target, calibration=False):
         shake=rng.uniform(0, 0.3),
         speed=v / 10,
     )
-    if target == "spot":
+    if target in ("spot", "spot-hd"):
         size, h, v = SIZES[i % 10], HEIGHTS[(i // 10) % 5], 10
         p.update(
             height=h,
@@ -64,7 +64,7 @@ def sample(i, seed, target, calibration=False):
             tension=1,
             shake=0,
             speed=1,
-            res=960,
+            res=1920 if target == "spot-hd" else 960,
         )
     d = (
         []
@@ -146,6 +146,14 @@ def tune(n, seed):
 def classify(r, im):
     from production import predict
 
+    from surface_scan import scan
+
+    scale = geometry(r["p"])[2]
+    full, _ = scan(im, scale)
+    r["surface"] = full
+    r["surfaceMatch"] = match(
+        r["truth"], full["spots"] if r["kind"] == "spot" else full["boxes"], scale
+    )
     prod = predict(im, r["p"])
     prod.pop("heatmap", None)
     r["production"] = prod
@@ -165,6 +173,70 @@ def classify(r, im):
     if r["defects"] and not r["inside"]:
         issues.insert(0, "ROI dışında")
     r["failure"] = " · ".join(issues)
+
+
+def surface_summary(rows):
+    result = {}
+    for name, kind, color in [
+        ("Nokta", "spot", None),
+        ("Delik", "hole", None),
+        ("Boya", "paint", None),
+        ("Siyah boya", "paint", "black"),
+        ("Temiz", "clean", None),
+    ]:
+        group = [
+            r
+            for r in rows
+            if r["kind"] == kind and (not color or r["defects"][0]["color"] == color)
+        ]
+        if not group:
+            continue
+
+        def correct(r, key):
+            if kind == "spot":
+                return r["surfaceMatch" if key == "surface" else "spotMatch"]["tp"]
+            if key == "surface":
+                if kind == "clean":
+                    return bool(r["surface"]["fraction"] and not r["surface"]["boxes"])
+                return match(
+                    r["truth"],
+                    r["surface"]["boxes"],
+                    geometry(r["p"])[2],
+                    classes=r["surface"]["kinds"],
+                )["tp"]
+            return (
+                r["production"][key]
+                == {"hole": "Delik", "paint": "Boya", "clean": "Sağlam"}[kind]
+            )
+
+        line = dict(n=len(group))
+        for key in ("original", "guard", "surface"):
+            line[key] = sum(correct(r, key) for r in group)
+        line["extraBoxes"] = sum(r["surfaceMatch"]["fp"] for r in group)
+        line["decisions"] = dict(Counter(r["surface"]["label"] for r in group))
+        if kind == "paint":
+            line["asHole"] = {
+                k: sum(
+                    "hole" in r["surface"]["kinds"]
+                    if k == "surface"
+                    else r["production"][k] == "Delik"
+                    for r in group
+                )
+                for k in ("original", "guard", "surface")
+            }
+        if kind == "clean":
+            line["noMask"] = sum(not r["surface"]["fraction"] for r in group)
+            line["falseFrames"] = sum(bool(r["surface"]["boxes"]) for r in group)
+        if kind == "spot":
+            line["bySize"] = {
+                str(size): [
+                    sum(correct(r, k) for r in group if r["size"] == size)
+                    for k in ("original", "surface")
+                ]
+                for size in sorted({r["size"] for r in group})
+            }
+        result[name] = line
+    return result
 
 
 def production_summary(rows):
@@ -252,6 +324,12 @@ def reports(folder, data, pictures):
                 f'<p><b>{size} mm</b><meter value="{hits / len(group)}"></meter> {hits}/{len(group)}</p>'
             )
         body.append("</section>")
+    body.append("<h2>Tam yüzey · eşleşen kareler</h2>")
+    for name, line in data["surface"].items():
+        body.append(
+            f"""<p>{name} ({line["n"]} kare) · Original {line["original"]} · Guard {line["guard"]} · Tam yüzey {line["surface"]} · Ek kutu {line["extraBoxes"]}</p>"""
+        )
+        body.append(block(line))
     body.append("<h2>Deneysel Black hat · kutu sonuçları</h2>")
     body.append(
         block(
@@ -320,7 +398,16 @@ def reports(folder, data, pictures):
 
 def run(n, seed, target="mixed"):
     if (
-        target not in ("mixed", "spot", "shadow", "dust", "optimize", "hole-vs-paint")
+        target
+        not in (
+            "mixed",
+            "spot",
+            "spot-hd",
+            "shadow",
+            "dust",
+            "optimize",
+            "hole-vs-paint",
+        )
         or not 1 <= n <= 10000
     ):
         raise ValueError("Hedef veya senaryo sayısı geçersiz (1–10000).")
@@ -351,7 +438,7 @@ def run(n, seed, target="mixed"):
             cv.imencode(".png", im)[1].tofile(folder / ("raw-" + name))
             for b in (
                 r["production"]["spots"]
-                if target == "spot"
+                if target in ("spot", "spot-hd")
                 else r["production"]["boxes"]
             ):
                 cv.rectangle(im, b, (50, 20, 255), 2)
@@ -381,6 +468,10 @@ def run(n, seed, target="mixed"):
         seconds=time.perf_counter() - start,
     )
     data["production"] = production_summary(rows)
+    data["surface"] = surface_summary(rows)
+    data["surfaceMsP50P95"] = np.percentile(
+        [r["surface"]["ms"] for r in rows], [50, 95]
+    ).tolist()
     data["meta"]["model"] = "Color v2 • pair-int8.onnx • CPU"
     reports(folder, data, pictures)
     return data

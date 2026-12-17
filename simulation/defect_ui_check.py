@@ -47,6 +47,10 @@ def run():
             click("Kusur laboratuvarı")
             page.wait_for_selector("#surface[src]")
             count(0)
+            # The exposed left strip is plate. It must reject placement.
+            place("#surface", 0.01, 0.5)
+            expect(page.locator("#markNote")).to_contain_text("kumaşın dışında")
+            count(0)
             page.click("#rec")
             for i, kind in enumerate(
                 ["hole", "paint", "spot", "thread", "oil", "object", "thin"]
@@ -102,7 +106,8 @@ def run():
             click("Kusur laboratuvarı")
             page.click("#clear")
             count(0)
-            place("#surface", 0.35, 0.33)
+            # Kadrajla moved the textile laterally. The optical axis is on fabric.
+            place("#surface", 0.5, 0.33)
             count(1)
             assert not errors, errors
             print("DEFECT UI PASS")

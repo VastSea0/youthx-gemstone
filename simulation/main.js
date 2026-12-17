@@ -80,6 +80,23 @@ for (const [i, [name, rows]] of Object.entries(Object.entries(groups))) {
       Object.assign(p, { sensor: 4.8, lens: 3.6, jpeg: 74, res: 1280 });
       sync();
     });
+    button(el, "Eni sığdır", () => {
+      const angle = Math.abs((p.angle * Math.PI) / 180);
+      const span =
+        Math.abs(Math.cos(angle)) - (9 / 16) * Math.abs(Math.sin(angle));
+      const height = Math.ceil(
+        ((p.width + 2 * Math.abs(p.camX - (last?.state?.lateral ?? 0)) + 6) *
+          p.lens) /
+          (p.sensor * span),
+      );
+      if (span <= 0 || height > 350) {
+        id("log").textContent =
+          "En sığmıyor. Kamera dönüşünü, X uzaklığını veya lens odağını azaltın.";
+        return;
+      }
+      p.height = p.focus = Math.max(60, height);
+      sync();
+    });
     for (const h of [115, 130, 150, 175, 200])
       button(el, h, () => {
         p.height = h;
@@ -88,7 +105,7 @@ for (const [i, [name, rows]] of Object.entries(Object.entries(groups))) {
   }
   if (i === "4")
     el.innerHTML =
-      '<label>Karar<select id="algorithm"><option>Original</option><option>Shadow</option><option>Guard</option><option>Experimental</option></select></label><label>Deney<select id="method"><option value="hat">Black Hat</option><option value="dog">DoG</option><option value="local">Yerel</option></select></label>';
+      '<label>Karar<select id="algorithm"><option>Tam yüzey</option><option>Original</option><option>Shadow</option><option>Guard</option><option>Experimental</option></select></label><label>Deney<select id="method"><option value="hat">Black Hat</option><option value="dog">DoG</option><option value="local">Yerel</option></select></label>';
   if (i === "6")
     el.innerHTML =
       '<label>Sürüş<select id="mode"><option value="manual">Manuel</option><option value="human">İnsan</option><option value="motor">Motor</option></select></label>';
@@ -352,6 +369,7 @@ function showFrame(d) {
       : d.status;
   id("res").textContent = q.res + " × " + Math.round((q.res * 9) / 16);
   id("algo").textContent = [
+    "Tam yüzey",
     "Original",
     "Shadow",
     "Guard",
@@ -366,30 +384,50 @@ function showFrame(d) {
     if (src) id(k).src = src;
     else id(k).removeAttribute("src");
   id("decision").textContent =
-    (r?.stop && !m?.reason?.startsWith("DURDUR") ? "DURDUR · " : "") +
-    (m
-      ? q.algorithm === "Experimental"
-        ? r.count + " koyu bölge"
-        : m.reason
-      : d.image
-        ? "Analiz bekleniyor"
-        : d.status);
-  id("decision").classList.toggle("warn", !!r?.stop);
-  id("scores").innerHTML = (m?.scores || [])
-    .map(
-      (v, i) =>
-        '<div class="row">' +
-        ["Delik", "Koyu boya", "Renkli boya", "Yabancı nesne"][i] +
-        '<span><em style="width:' +
-        100 * v +
-        '%"></em></span><b>' +
-        fmt(v, 3) +
-        "</b></div>",
-    )
-    .join("");
+    (r?.stop && (r.surface || !m?.reason?.startsWith("DURDUR"))
+      ? "DURDUR · "
+      : "") +
+    (r?.surface
+      ? r.surface.label +
+        (r.surface.clipped ? " · En kadraja sığmayabilir" : "")
+      : m
+        ? q.algorithm === "Experimental"
+          ? r.count + " koyu bölge"
+          : m.reason
+        : d.image
+          ? "Analiz bekleniyor"
+          : d.status);
+  id("decision").classList.toggle("warn", !!r?.stop || !!r?.surface?.clipped);
+  id("scores").innerHTML =
+    (r?.surface ? "<small>Color v2 · sabit ROI karşılaştırması</small>" : "") +
+    (m?.scores || [])
+      .map(
+        (v, i) =>
+          '<div class="row">' +
+          ["Delik", "Koyu boya", "Renkli boya", "Yabancı nesne"][i] +
+          '<span><em style="width:' +
+          100 * v +
+          '%"></em></span><b>' +
+          fmt(v, 3) +
+          "</b></div>",
+      )
+      .join("");
   id("info").innerHTML =
-    row("Siyah nokta adayı", m?.spots.length ?? "—") +
-    row("ONNX · CPU", fmt(m?.onnxMs, 2) + " ms") +
+    (r?.surface
+      ? row(
+          "Kumaş · kare payı",
+          "%" +
+            fmt(100 * r.surface.fraction, 1) +
+            " · " +
+            fmt(r.surface.ms, 1) +
+            " ms",
+        )
+      : "") +
+    row(
+      "Siyah nokta adayı",
+      r?.surface?.spots.length ?? m?.spots.length ?? "—",
+    ) +
+    row("ONNX · sabit ROI", fmt(m?.onnxMs, 2) + " ms") +
     row("Görüş · mm", fmt(w) + " × " + fmt((w * 9) / 16)) +
     row("Ölçek", fmt(mm, 4) + " mm/px") +
     row("Sanal sıcaklık", fmt(s.temp) + " °C");
@@ -460,6 +498,18 @@ function showFrame(d) {
   if (tab === "Algoritmalar")
     el.innerHTML =
       image(r?.preview, 65) +
+      (r?.surface
+        ? row("Tam yüzey", r.surface.label) +
+          r.surface.items
+            .slice(0, 12)
+            .map((item) =>
+              row(
+                fmt(item.mm, 2) + " mm · " + item.box.slice(0, 2).join(", "),
+                item.reason,
+              ),
+            )
+            .join("")
+        : "") +
       row("Original", m?.original || "—") +
       row("Shadow · öneri", m?.guard || "—") +
       row("Guard", m?.guard || "—") +
@@ -483,6 +533,7 @@ function showFrame(d) {
       {
         FPS: fps,
         ONNX_ms: m?.onnxMs,
+        tam_yuzey_ms: r?.surface?.ms,
         deneysel_ms: r?.ms,
         WebGL2: !!scene,
         WebGPU: !!navigator.gpu,
