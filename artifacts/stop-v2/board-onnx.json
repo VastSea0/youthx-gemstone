@@ -1,0 +1,14 @@
+{
+  "threshold": 0.45673343539237976,
+  "roi":[58,8,160,164],
+  "counts": {
+    "fabric": {"alarm":0,"silent":10},
+    "hole": {"alarm":4,"silent":1},
+    "oil": {"alarm":11,"silent":3},
+    "background": {"alarm":5,"silent":0},
+    "other": {"alarm":5,"silent":0},
+    "discoloration": {"alarm":5,"silent":0}
+  },
+  "median_ms":3802.8,
+  "frames":44
+}

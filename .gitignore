@@ -1,0 +1,17 @@
+.DS_Store
+.codex-attachments/
+firmware-temp/
+donanim/firmware/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jsonl
+*.zip
+*.tar.gz
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+local-data/

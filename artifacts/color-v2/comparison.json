@@ -1,0 +1,210 @@
+{
+  "test": {
+    "before": {
+      "n": 97,
+      "abstain": 0,
+      "exact": 70,
+      "hole": 40,
+      "paint": 0
+    },
+    "after": {
+      "n": 97,
+      "abstain": 0,
+      "exact": 92,
+      "hole": 40,
+      "paint": 27
+    }
+  },
+  "coloured": {
+    "before": {
+      "n": 74,
+      "abstain": 0,
+      "exact": 0,
+      "hole": 2,
+      "paint": 0
+    },
+    "after": {
+      "n": 74,
+      "abstain": 0,
+      "exact": 67,
+      "hole": 2,
+      "paint": 69
+    }
+  },
+  "blue": {
+    "before": {
+      "n": 45,
+      "abstain": 0,
+      "exact": 0,
+      "hole": 1,
+      "paint": 0
+    },
+    "after": {
+      "n": 45,
+      "abstain": 0,
+      "exact": 41,
+      "hole": 1,
+      "paint": 43
+    }
+  },
+  "neither": {
+    "before": {
+      "n": 32,
+      "abstain": 0,
+      "exact": 32,
+      "hole": 0,
+      "paint": 0
+    },
+    "after": {
+      "n": 32,
+      "abstain": 0,
+      "exact": 31,
+      "hole": 0,
+      "paint": 1
+    }
+  },
+  "holes": {
+    "before": {
+      "n": 46,
+      "abstain": 0,
+      "exact": 42,
+      "hole": 44,
+      "paint": 0
+    },
+    "after": {
+      "n": 46,
+      "abstain": 0,
+      "exact": 41,
+      "hole": 43,
+      "paint": 4
+    }
+  },
+  "round": {
+    "before": {
+      "n": 15,
+      "abstain": 0,
+      "exact": 12,
+      "hole": 2,
+      "paint": 13
+    },
+    "after": {
+      "n": 15,
+      "abstain": 0,
+      "exact": 13,
+      "hole": 0,
+      "paint": 13
+    }
+  },
+  "spray": {
+    "before": {
+      "n": 16,
+      "abstain": 0,
+      "exact": 13,
+      "hole": 2,
+      "paint": 14
+    },
+    "after": {
+      "n": 16,
+      "abstain": 0,
+      "exact": 14,
+      "hole": 0,
+      "paint": 14
+    }
+  },
+  "val": {
+    "before": {
+      "n": 52,
+      "abstain": 0,
+      "exact": 5,
+      "hole": 4,
+      "paint": 1
+    },
+    "after": {
+      "n": 52,
+      "abstain": 0,
+      "exact": 47,
+      "hole": 3,
+      "paint": 45
+    }
+  },
+  "stress_object": {
+    "before": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 11,
+      "hole": 1,
+      "paint": 0
+    },
+    "after": {
+      "n": 12,
+      "abstain": 12,
+      "exact": 0,
+      "hole": 0,
+      "paint": 0
+    }
+  },
+  "stress_shadow": {
+    "before": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 8,
+      "hole": 0,
+      "paint": 4
+    },
+    "after": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 11,
+      "hole": 0,
+      "paint": 1
+    }
+  },
+  "stress_colour": {
+    "before": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 5,
+      "hole": 0,
+      "paint": 5
+    },
+    "after": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 12,
+      "hole": 0,
+      "paint": 12
+    }
+  },
+  "stress_line": {
+    "before": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 0,
+      "hole": 0,
+      "paint": 0
+    },
+    "after": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 12,
+      "hole": 0,
+      "paint": 12
+    }
+  },
+  "stress_spray": {
+    "before": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 8,
+      "hole": 2,
+      "paint": 10
+    },
+    "after": {
+      "n": 12,
+      "abstain": 0,
+      "exact": 12,
+      "hole": 0,
+      "paint": 12
+    }
+  }
+}

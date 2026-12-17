@@ -1,0 +1,92 @@
+{
+  "rows": 750,
+  "unique": 681,
+  "excluded": {
+    "different_annotations": 48,
+    "unsupported": 23,
+    "conflict": 2
+  },
+  "images": {
+    "train": {
+      "defect": 422,
+      "fabric": 11
+    },
+    "test": {
+      "defect": 94,
+      "fabric": 15
+    },
+    "val": {
+      "defect": 62,
+      "fabric": 3
+    }
+  },
+  "boxes": {
+    "train": {
+      "discoloration": 314,
+      "hole": 131,
+      "oil": 122,
+      "scratch": 40
+    },
+    "test": {
+      "discoloration": 51,
+      "oil": 47,
+      "hole": 31,
+      "scratch": 17
+    },
+    "val": {
+      "discoloration": 56,
+      "oil": 3,
+      "scratch": 18,
+      "hole": 7
+    }
+  },
+  "groups": {
+    "train": {
+      "1": 401,
+      "12": 21,
+      "9": 12
+    },
+    "test": {
+      "13": 29,
+      "3": 19,
+      "2": 43,
+      "8": 7,
+      "4": 11
+    },
+    "val": {
+      "6": 25,
+      "11": 9,
+      "7": 28,
+      "10": 3
+    }
+  },
+  "removed_training_backgrounds": [
+    "38c96e2d-ee3d-43f4-b9c4-a796d2b6be1f"
+  ],
+  "validation_alarm_threshold": 0.14,
+  "val_clean_scores": [
+    0.01985958404839039,
+    0.0,
+    0.09397826343774796
+  ],
+  "test_metrics": {
+    "metrics/precision(B)": 0.32839144310293983,
+    "metrics/recall(B)": 0.37312371508319436,
+    "metrics/mAP50(B)": 0.2671723865132301,
+    "metrics/mAP50-95(B)": 0.08592215690378455,
+    "fitness": 0.08592215690378455
+  },
+  "test_AP50": {
+    "oil": 0.06877264335412224,
+    "discoloration": 0.33304860865819147,
+    "hole": 0.5031326850640239,
+    "scratch": 0.1637356089765829
+  },
+  "clean_test_at_0.25": {
+    "false_alarms": 3,
+    "total": 15
+  },
+  "archive_sha256": "d85c96431ded90cb27460be2fc4dc087051d53eb2d55432cd28cdb23d390e4f9",
+  "torch": "2.14.1+cu130",
+  "ultralytics": "8.4.244"
+}

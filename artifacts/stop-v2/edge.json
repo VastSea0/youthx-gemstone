@@ -1,0 +1,30 @@
+{
+  "method": "leave one recorded group out",
+  "groups": 6,
+  "counts": {
+    "fabric": {
+      "silent": 8,
+      "alarm": 2
+    },
+    "hole": {
+      "alarm": 5
+    },
+    "oil": {
+      "alarm": 13,
+      "silent": 1
+    },
+    "other": {
+      "alarm": 5
+    },
+    "discoloration": {
+      "alarm": 5
+    }
+  },
+  "median_ms": 27.52,
+  "roi": [
+    58,
+    8,
+    160,
+    164
+  ]
+}

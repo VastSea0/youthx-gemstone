@@ -1,0 +1,83 @@
+{
+  "rows": 750,
+  "unique": 681,
+  "excluded": {
+    "different_annotations": 48,
+    "unsupported": 23,
+    "conflict": 2
+  },
+  "images": {
+    "train": {
+      "defect": 422,
+      "fabric": 12
+    },
+    "test": {
+      "defect": 94,
+      "fabric": 15
+    },
+    "val": {
+      "defect": 62,
+      "fabric": 3
+    }
+  },
+  "boxes": {
+    "train": {
+      "discoloration": 314,
+      "hole": 131,
+      "oil": 122,
+      "scratch": 40
+    },
+    "test": {
+      "discoloration": 51,
+      "oil": 47,
+      "hole": 31,
+      "scratch": 17
+    },
+    "val": {
+      "discoloration": 56,
+      "oil": 3,
+      "scratch": 18,
+      "hole": 7
+    }
+  },
+  "groups": {
+    "train": {
+      "1": 401,
+      "12": 21,
+      "9": 12
+    },
+    "test": {
+      "13": 29,
+      "3": 19,
+      "2": 43,
+      "8": 7,
+      "4": 11
+    },
+    "val": {
+      "6": 25,
+      "11": 9,
+      "7": 28,
+      "10": 3
+    }
+  },
+  "test_metrics": {
+    "metrics/precision(B)": 0.46569765973231575,
+    "metrics/recall(B)": 0.2655494763213039,
+    "metrics/mAP50(B)": 0.1993495402574756,
+    "metrics/mAP50-95(B)": 0.059311091447572184,
+    "fitness": 0.059311091447572184
+  },
+  "test_AP50": {
+    "oil": 0.11378250854834468,
+    "discoloration": 0.3418589305958711,
+    "hole": 0.2997357453409092,
+    "scratch": 0.042020976544777426
+  },
+  "clean_test_at_0.25": {
+    "false_alarms": 1,
+    "total": 15
+  },
+  "archive_sha256": "d85c96431ded90cb27460be2fc4dc087051d53eb2d55432cd28cdb23d390e4f9",
+  "torch": "2.14.1+cu130",
+  "ultralytics": "8.4.244"
+}

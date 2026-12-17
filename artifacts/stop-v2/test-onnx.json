@@ -1,0 +1,15 @@
+{
+  "threshold": 0.45673343539237976,
+  "counts": {
+    "defect": {
+      "alarm": 86,
+      "silent": 8
+    },
+    "fabric": {
+      "alarm": 1,
+      "silent": 14
+    }
+  },
+  "median_ms": 149.3,
+  "frames": 109
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>YouthXCamera</string>
+<key>CFBundleIdentifier</key><string>org.youthx.gemstone.camera</string>
+<key>CFBundleName</key><string>YouthX Kamera</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>NSCameraUsageDescription</key><string>Dahili kameradan alınan canlı kumaş görüntüsünü USB-C üzerinden Gemstone kartına iletir. Ses ve görüntü kaydı yapılmaz.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Ham kamera kareleri USB-C ile bağlı Gemstone kartına SSH üzerinden iletilir.</string>
+</dict></plist>

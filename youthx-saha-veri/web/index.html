@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>YouthX · Kumaş numunesi</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="brand">YOUTHX <span>SAHA VERİSİ</span></div></header>
+<main>
+<p class="card" id="join-note" role="status" hidden>Öğrenci bağlantısı kontrol ediliyor…</p>
+<section id="collector" hidden>
+  <h1>Kumaş numunesi ekle</h1>
+  <p class="intro">Kumaşı yakından çek. Varsa kusurları kutuyla işaretle ve gönder.</p>
+  <form id="capture-form">
+    <div class="card fields">
+      <label>Kumaş kodu <input id="group" placeholder="Örn. K01" pattern="[Kk][0-9]{2,4}" maxlength="5" required autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <small>Aynı fiziksel kumaş için aynı K kodunu kullan.</small>
+    </div>
+    <div class="card">
+      <h2>Fotoğraf</h2>
+      <p>Kadrajı kumaşla doldur. Yüz, isim, okul kartı ve belge kadraja girmesin.</p>
+      <div class="buttons">
+        <label class="button primary" for="camera">Fotoğraf çek</label>
+        <label class="button" for="library">Galeriden seç</label>
+      </div>
+      <input class="file" id="camera" type="file" accept="image/*" capture="environment">
+      <input class="file" id="library" type="file" accept="image/*">
+      <div id="annotation" hidden>
+        <fieldset>
+          <legend>Fotoğraf türü</legend>
+          <div class="choices">
+            <label><input type="radio" name="kind" value="defect" checked> Kusurlu</label>
+            <label><input type="radio" name="kind" value="fabric"> Temiz</label>
+            <label><input type="radio" name="kind" value="background"> Kumaş yok</label>
+          </div>
+        </fieldset>
+        <div id="tools">
+          <label>Kusur türü <select id="label"></select></label>
+          <p>Her kusuru ayrı işaretle. Parmağını kusurun bir köşesinden karşı köşesine sürükle.</p>
+        </div>
+        <div id="stage"><img id="photo" alt="İşaretlenecek kumaş numunesi" draggable="false"><div id="overlay"></div></div>
+        <ul id="boxes"></ul>
+      </div>
+    </div>
+    <div class="submit-card">
+      <label class="confirm"><input id="confirmed" type="checkbox" required> Kadrajda yalnız kumaş veya boş düzenek var.</label>
+      <button class="primary" id="send" type="submit" disabled>Ekibe gönder</button>
+      <p id="capture-status" role="status"></p>
+    </div>
+  </form>
+</section>
+<section id="team" hidden>
+  <h1>Ekip arşivi</h1>
+  <p class="intro">Gönderilen fotoğrafları ve işaretleri incele.</p>
+  <div class="card" id="owner-login" hidden>
+    <p>Arşivi açmak için siteyi oluşturduğun ChatGPT hesabıyla giriş yap.</p>
+    <p><a class="button primary" href="/signin-with-chatgpt?return_to=%2Fekip" target="_top">ChatGPT ile giriş yap</a></p>
+  </div>
+  <form id="team-form" class="card">
+    <label id="archive-key-label">Ekip anahtarı <input id="admin-key" type="password" autocomplete="off" required></label>
+    <div class="buttons"><button class="primary" id="archive-load" type="submit">Numuneleri göster</button><button id="export" type="button" disabled>Veriyi indir</button></div>
+    <p id="team-status" role="status"></p>
+  </form>
+  <div id="team-preview" class="card" hidden>
+    <h2 id="review-title">Fotoğraf</h2>
+    <div id="review-stage"><img id="review-photo" alt="Arşiv fotoğrafı"><div id="review-overlay"></div></div>
+    <p id="review-labels"></p>
+  </div>
+  <ul id="samples"></ul>
+</section>
+</main>
+</body>
+</html>

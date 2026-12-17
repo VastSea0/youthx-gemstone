@@ -1,0 +1,10 @@
+{
+  "name": "youthx-saha-veri",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/validate-artifact.mjs",
+    "local": "node scripts/build.mjs && node scripts/local.mjs"
+  }
+}
