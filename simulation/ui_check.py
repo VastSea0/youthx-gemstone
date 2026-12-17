@@ -59,7 +59,7 @@ def run():
             for i, k in enumerate(["hole", "paint", "spot"]):
                 page.select_option("#kind", k)
                 page.fill("#size", str([6, 5, 2][i]))
-                click("+ Merkeze")
+                click("+ Kusur ekle")
                 assert tick()["defects"][-1]["kind"] == k
                 page.keyboard.press("d")
                 page.keyboard.press("d")

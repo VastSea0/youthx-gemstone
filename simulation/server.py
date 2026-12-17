@@ -9,7 +9,7 @@ import numpy as np
 from analysis_lab import analyze
 from evaluation import match, Track
 from physics import Machine
-from optics import render, geometry
+from optics import render, geometry, placement
 from meta import metadata, ROOT, RUNS
 
 cv.setNumThreads(4)
@@ -235,6 +235,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.server.active_at = monotonic()
             if self.path == "/heartbeat":
                 out = {}
+            elif self.path == "/place":
+                out = {"position": placement(**q)}
             elif self.path == "/tick":
                 with lock:
                     out = lab.tick(q)

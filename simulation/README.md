@@ -41,7 +41,7 @@ Başlangıçta manuel hareket, 1 cm/sn hedef hız, durgun kumaş, Native zamanla
 |---|---|---|
 | Kumaşı hareket ettirme | Space ile başlatın veya bırakın. W/S ileri ve geri, A/D yana, Shift hızlı çekiş. Kumaşı fareyle sürükleyebilirsiniz. | İlerleme mesafesi, sarım açısı ve hız |
 | Kareyi inceleme | P ile duraklatın, F ile tek fizik adımı ilerleyin, R ile sıfırlayın. | Canlı kare ve karar karesinin zamanı |
-| Kusur yerleştirme | Tür ve çap seçip kumaşa çift tıklayın. Merkeze düğmesi kameranın altına yerleştirir. | Yeşil ROI, sarı siyah nokta adayları, kırmızı bulgu kutuları |
+| Kusur yerleştirme | Tür ve çap seçip kumaşa çift tıklayın. **+ Kusur ekle** boş yer bulur. Kamera görüntüsüne tek tıklayarak da konumu seçebilirsiniz. | Yeşil ROI, sarı siyah nokta adayları, kırmızı bulgu kutuları |
 | Optiği değiştirme | Kamera yüksekliğini ve netlik mesafesini ayrı ayarlayın. LED, gölge ve alt ışığı sırayla değiştirin. | Ölçek, bulanıklık, netlik, karar ve skorlar |
 | Karşılaştırma | Algoritmalar sekmesini açın. Aynı karede Original ve Guard sonuçlarını inceleyin. | Sınıf, durdurma ve uyarı gerekçesi |
 | Deneyi saklama | Dışa aktar ile ayarları kaydedin. Zaman içindeki kareler için Kaydet ile kayıt başlatıp bitirin. | Kayıtlar sekmesinde kareyi seçin ve eşikleri değiştirerek yeniden analiz edin. |

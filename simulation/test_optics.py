@@ -3,7 +3,7 @@ import unittest
 import cv2 as cv
 import numpy as np
 
-from optics import geometry, render
+from optics import geometry, placement, render
 
 
 def frame(kind=None, size=8, x=0, lateral=0, v=0, t=0, **options):
@@ -12,6 +12,45 @@ def frame(kind=None, size=8, x=0, lateral=0, v=0, t=0, **options):
 
 
 class Optics(unittest.TestCase):
+    def test_click_matches_render_after_motion_and_distortion(self):
+        p = dict(
+            res=640,
+            width=150,
+            camX=8,
+            camY=-9,
+            tension=1.5,
+            angle=25,
+            distortion=0.18,
+            rolling=16,
+            noise=0,
+        )
+        state = dict(x=155, lateral=-7, v=45, t=2)
+        pos = placement(p, state, [], 3, point=[0.35, 0.62])
+        mark = dict(id=1, kind="hole", size=3, **pos)
+        image, truth = render(p, [mark], **state, seed=42)
+        x, y, w, h = truth[0]["box"]
+        self.assertAlmostEqual(x + w / 2, 640 * 0.35, delta=2)
+        self.assertAlmostEqual(y + h / 2, 360 * 0.62, delta=2)
+        self.assertLess(image[int(360 * 0.62), int(640 * 0.35)].mean(), 50)
+
+    def test_repeated_additions_are_separate(self):
+        p = dict(res=640, width=150)
+        state = dict(x=25, lateral=2, v=0, t=1)
+        marks = []
+        for i in range(8):
+            pos = placement(p, state, marks, 4)
+            marks.append(dict(id=i, kind="spot", size=4, **pos))
+        image, truth = render(p, marks, **state, seed=42)
+        self.assertEqual(len(truth), 8)
+        n, _ = cv.connectedComponents((image[:, :, 1] < 60).astype("uint8"))
+        self.assertEqual(n - 1, 8)
+
+    def test_no_placement_on_exposed_base(self):
+        state = dict(x=0, lateral=0, v=0, t=0)
+        p = dict(res=320, width=100, camX=200)
+        self.assertIsNone(placement(p, state, [], 4))
+        self.assertIsNone(placement(p, state, [], 4, point=[0.5, 0.5]))
+
     def test_sensor(self):
         w, h, mm = geometry({})
         self.assertEqual((1920, 1080), (w, h))

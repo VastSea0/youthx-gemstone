@@ -119,6 +119,44 @@ def _surface(p, x, lateral, v, t):
     return (cv.resize(field, (w, h)) for field in (u, longitudinal, intensity))
 
 
+def placement(p, state, defects, size, point=None, randomize=False):
+    """Map a preview click (normalized) to the same material grid used to render."""
+    if p.get("res") not in (320, 640, 960, 1280, 1920):
+        raise ValueError("Çözünürlük")
+    w, h, mm = geometry(p)
+    u, y, _ = _surface(p, *(state[k] for k in ("x", "lateral", "v", "t")))
+    if point is not None:
+        a, b = point
+        if not (0 <= a <= 1 and 0 <= b <= 1):
+            return None
+        i, j = min(h - 1, int(b * h)), min(w - 1, int(a * w))
+        if abs(u[i, j]) > p["width"] / 2:
+            return None
+        return dict(x=-float(y[i, j]), y=float(u[i, j]))
+
+    # Search from the optical axis outwards. Leave room for neighbouring marks.
+    step = max(1, min(h, w) // 48)
+    rows = np.arange(h // 2 % step, h, step)
+    cols = np.arange(w // 2 % step, w, step)
+    i, j = np.meshgrid(rows, cols, indexing="ij")
+    dx, dy = -y[i, j], u[i, j]
+    margin = min(size / (2 * mm) + 2, h * 0.45)
+    valid = (np.minimum.reduce((i, j, h - i, w - j)) >= margin) & (
+        abs(dy) <= (p["width"] - size) / 2
+    )
+    for d in defects:
+        gap = (size + d["size"] * max(1, d.get("aspect", 1))) / 2 + max(2, 6 * mm)
+        valid &= (dx - d["x"]) ** 2 + (dy - d["y"]) ** 2 > gap**2
+    if not valid.any():
+        return None
+    distance = (i - h // 2) ** 2 + (j - w // 2) ** 2
+    if randomize:
+        index = np.random.default_rng().choice(np.flatnonzero(valid))
+    else:
+        index = np.argmin(np.where(valid, distance, np.inf))
+    return dict(x=float(dx.flat[index]), y=float(dy.flat[index]))
+
+
 def _mark(image, substrate, u, y, d, mm):
     """Alpha coverage on the material. Return a clipped mask for evaluation."""
     r = float(d["size"]) / 2

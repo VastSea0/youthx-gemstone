@@ -4,7 +4,7 @@
 
 **Space** çekişi açar ve kapatır. W/S basılıyken ileri/geri, Shift hız çarpanı, A/D yanal kayma, P duraklatma, F tek 1/120 s adım, R varsayılanlara dönüş sağlar. Sayı düzenledikten sonra kısayollar için boş bir alana tıklayın. Hareket ve motor bölümünde insan veya motor seçilebilir. Motor freninden sonra çekişi bırakıp yeniden başlatın.
 
-**Kusur ekle** bölümünden tür ve çap seçin. Merkeze basın veya kumaşa çift tıklayın. Yeni bir senaryo, sahneyi sıfırlar. Önce Dışa aktar ile ayar ve malzeme konumlarını saklayabilirsiniz. Oturum geçmişi için Kaydet düğmesini kullanın.
+**Kusur ekle** bölümünden tür ve çap seçin. **+ Kusur ekle** ile kameranın merkezine yakın ilk boş yere ekleyin. Konumu kendiniz seçmek için sanal kamera görüntüsünde tek tıklayın veya 3B kumaş üzerinde çift tıklayın. Kusur laboratuvarı sekmesindeki **Kadrajla** simülasyonu duraklatır ve kumaşı taşır. **Sil** yalnız seçilen izi kaldırır. Kamera dışındaki izler de 3B görünümde numaralandırılır. İşaretler düğmesi bu katmanı gizler. Oynatma sırasında önce Canlıya dön seçilmelidir. Yeni bir senaryo, sahneyi sıfırlar. Önce Dışa aktar ile ayar ve malzeme konumlarını saklayabilirsiniz. Oturum geçmişi için Kaydet düğmesini kullanın.
 
 **Kamera** bölümünde IMX477 seçimi 1920 × 1080, Webcam ise 1280 × 720 varsayımlı akışa geçer. Dengeli 640 × 360 kullanır. Yükseklik değiştirirken netliği ayrıca ayarlayın. Yeşil kutu ROI, sarı kutu siyah nokta adayı, kırmızı kutu seçilen yöntemin bulgusudur. Sarı aday tek başına bir kusur kararı sayılmaz. Puan görülmüyorsa ön kontrol, bağlantı veya işlem durumunu kontrol edin.
 

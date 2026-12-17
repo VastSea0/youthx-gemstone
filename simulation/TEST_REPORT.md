@@ -36,3 +36,11 @@ Playwright ve Chrome ile 780 × 525 boyutlu ayrı 3B görüntü alanı açıldı
 ![Simülasyon](screens/laboratuvar.png)
 ![Algoritmalar](screens/analiz.png)
 ![Başarısızlık taraması](screens/arama.png)
+
+## Kusur düzenleyicisi
+
+32 simülasyon testi geçti. Yeni üç test kamera dönüşü, distorsiyon ve hareket altında tıklanan konumu, sekiz ardışık eklemenin ayrı koyu bölgeler oluşturmasını ve açıkta kalan zemine eklemenin reddedilmesini kontrol eder. Önceki üretim testi sonuçları ayrı tutulur.
+
+Chrome üzerinde hem ui_check.py hem defect_ui_check.py geçti. İkinci akış geçici bir klasörde yedi türü art arda ekler. Duraklatılmış laboratuvarı, küçük ve büyük önizlemeye tıklamayı, 3B çift tıklamayı, kadrajlamayı, tekil silmeyi, temizlemeyi, geri almayı, kayıt ve yeniden analizi sınar. Numaralar yalnız kullanıcı arayüzünde gösterilir. Algoritma ham kareyi alır.
+
+![Kusur laboratuvarında dokuz ayrı iz](screens/kusurlar.png)

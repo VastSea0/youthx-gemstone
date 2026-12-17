@@ -1,3 +1,4 @@
+import { defectEditor } from "./defects.js";
 import { rig } from "./rig.js";
 import { scenarios } from "./scenarios.js";
 import { extras } from "./extras.js";
@@ -41,22 +42,6 @@ const button = (parent, label, fn) => {
   parent.append(el);
   return el;
 };
-function add(x = last?.state.x || 0, y = -(last?.state.lateral || 0)) {
-  const kind = id("kind").value,
-    size = Math.max(0.1, Math.min(60, +id("size").value));
-  defects.push({
-    id: crypto.randomUUID(),
-    kind,
-    size,
-    x,
-    y,
-    color: id("color").value,
-    density: +id("density").value,
-    angle: +id("orientation").value,
-    roughness: kind === "spot" ? 0 : +id("edge").value,
-  });
-  log("Kusur eklendi · " + size + " mm · " + defects.length + " kayıt");
-}
 function panel(name, open = false) {
   const d = document.createElement("details");
   d.open = open;
@@ -67,12 +52,22 @@ function panel(name, open = false) {
 const marks = panel("Kusur ekle", true);
 marks.innerHTML =
   '<label>Tür<select id="kind"><option value="hole">Delik</option><option value="paint">Boya</option><option value="spot">Siyah nokta</option><option value="thread">İplik</option><option value="oil">Yağ</option><option value="object">Nesne</option><option value="thin">İncelme</option></select></label><label>Çap · mm<input type="number" id="size" min=".1" max="60" value="4" step=".05"></label><details><summary>Biçim ve renk</summary><label>Renk<select id="color"><option value="black">Siyah</option><option value="gray">Gri</option><option value="blue">Mavi</option><option value="red">Kırmızı</option></select></label><label>Yoğunluk<input id="density" type=range min=0 max=1 value=1 step=.01></label><label>Yön °<input id="orientation" type=number value=0></label><label>Kenar<input id="edge" type=range min=0 max=.4 step=.01 value=.1></label></details>';
-button(marks, "+ Merkeze", () => add()).className = "primary";
-button(marks, "Rastgele", () =>
-  add((last?.state.x || 0) + Math.random() * 44 - 22, Math.random() * 90 - 45),
-);
-button(marks, "Geri al", () => defects.pop());
-button(marks, "Temizle", () => (defects = []));
+let signature;
+const editor = defectEditor(marks, id("cam"), {
+  post,
+  items: () => defects,
+  frame: () => (reset ? null : last),
+  replaying: () => replay,
+  refresh: () => {
+    signature = undefined;
+  },
+  center: (dx, dy) => {
+    paused = true;
+    drag = [dx, dy];
+    signature = undefined;
+    sync();
+  },
+});
 const settings = {};
 for (const [i, [name, rows]] of Object.entries(Object.entries(groups))) {
   const el = panel(name);
@@ -172,6 +167,7 @@ function restore(params = {}, items = []) {
   paused = replay = false;
   drag = [0, 0];
   history = [];
+  editor.reset();
   sync();
   select("Simülasyon");
 }
@@ -183,6 +179,7 @@ id("rec").onclick = () => {
   record = record ? null : "S" + Date.now();
   id("rec").textContent = record ? "■ Kaydı bitir" : "● Kaydet";
   id("rec").classList.toggle("active", !!record);
+  if (record) signature = undefined;
   log(record || "Kayıt durdu · Kayıtlar sekmesinden açabilirsiniz");
 };
 id("save").onclick = () => {
@@ -220,10 +217,15 @@ id("preset").onchange = (e) => {
   log(s[0]);
 };
 try {
-  scene = rig(id("rig"), add, (dx, dy) => {
-    drag[0] += dx;
-    drag[1] += dy;
-  });
+  scene = rig(
+    id("rig"),
+    editor.add3D,
+    (dx, dy) => {
+      drag[0] += dx;
+      drag[1] += dy;
+    },
+    editor.note,
+  );
 } catch (e) {
   id("rig").textContent = "WebGL2 açılamadı · " + e.message;
 }
@@ -237,12 +239,13 @@ for (const [k, l] of Object.entries({
   wire: "Tel",
   technical: "Teknik",
   measure: "Ölç",
+  pins: "İşaretler",
 }))
   button(id("views"), l, (e) => {
     scene?.view(k);
-    if (["cone", "wire", "technical", "measure"].includes(k))
+    if (["cone", "wire", "technical", "measure", "pins"].includes(k))
       e.target.classList.toggle("active");
-  });
+  }).classList.toggle("active", k === "pins");
 button(id("views"), "⛶", () =>
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -265,6 +268,7 @@ const buttons = tabs.map((name) => button($("nav"), name, () => select(name)));
 function select(name) {
   tab = name;
   replay = false;
+  signature = undefined;
   buttons.forEach((b) => b.classList.toggle("active", b.textContent === name));
   const el = id("extra"),
     home = name === tabs[0];
@@ -287,12 +291,19 @@ function select(name) {
       showFrame,
       meta,
       pause: () => (replay = true),
-      live: () => (replay = false),
+      live: () => {
+        replay = false;
+        signature = undefined;
+      },
       frame: () => last,
     });
   else if (!home) {
     el.innerHTML = "<h2>" + name + '</h2><div id="display"></div>';
-    if (name === "Kusur laboratuvarı") marks.parentElement.open = true;
+    if (name === "Kusur laboratuvarı") {
+      marks.parentElement.open = true;
+      editor.mount(el);
+      if (last && !reset) editor.display(last);
+    }
     if (name === "Algoritmalar") id("algorithm").closest("details").open = true;
     if (name === "Kamera") settings.height.closest("details").open = true;
   }
@@ -326,6 +337,7 @@ window.onkeyup = (e) => {
 const row = (k, v) => '<div class="row">' + k + "<b>" + v + "</b></div>";
 function showFrame(d) {
   last = d;
+  editor.display(d);
   const s = d.state,
     r = d.result,
     m = r?.model,
@@ -414,9 +426,15 @@ function showFrame(d) {
   if (!el) return;
   const image = (src, width = 100) =>
     src ? '<img style="width:' + width + '%" src="' + src + '">' : "";
-  if (tab === "Kamera")
-    el.innerHTML =
-      image(d.image) +
+  if (tab === "Kamera") {
+    if (!id("largeCamera")) {
+      el.innerHTML =
+        '<img id="largeCamera" draggable="false" alt="Sanal kamera"><div id="opticalStats"></div>';
+      id("largeCamera").onclick = id("cam").onclick;
+    }
+    if (d.image) id("largeCamera").src = d.image;
+    else id("largeCamera").removeAttribute("src");
+    id("opticalStats").innerHTML =
       row(
         "0,5 / 1 / 2 mm · px",
         [0.5, 1, 2].map((v) => fmt(v / mm)).join(" / "),
@@ -430,6 +448,7 @@ function showFrame(d) {
         fmt((Math.abs(s.v) * q.exposure) / 1000 / mm, 2) + " px",
       ) +
       row("Netlik · Laplace varyansı", fmt(r?.focus));
+  }
   if (tab === "Operatör")
     el.innerHTML =
       image(d.image, 49) +
@@ -459,12 +478,6 @@ function showFrame(d) {
         "Seçili kutular · sınıfsız TP / FP / FN",
         r ? [r.metrics.tp, r.metrics.fp, r.metrics.fn].join(" / ") : "—",
       );
-  if (tab === "Kusur laboratuvarı")
-    el.textContent = JSON.stringify(
-      { fiziksel: d.defects, görünür: d.truth, izleme: d.tracking },
-      null,
-      2,
-    );
   if (tab === "Performans")
     el.textContent = JSON.stringify(
       {
@@ -489,7 +502,6 @@ id("model").textContent = meta.sha256 ? "Color v2  /  INT8 · CPU" : "Model yok"
 log(
   "Kumaşı sürükleyin veya çift tıklayarak kusur ekleyin.    Mavi · hız      Sarı · delik      Kırmızı · koyu boya",
 );
-let signature;
 let before = performance.now();
 async function tick() {
   const now = performance.now(),

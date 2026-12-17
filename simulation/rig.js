@@ -70,7 +70,7 @@ function surfaces() {
   return [texture(wood), texture(yarn)];
 }
 
-export function rig(container, onAdd, onDrag) {
+export function rig(container, onAdd, onDrag, notify) {
   const renderer = new T.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
   renderer.shadowMap.enabled = true;
@@ -428,7 +428,45 @@ export function rig(container, onAdd, onDrag) {
   }
   const longitudinal = () => 1 + (p.warp ?? 0.09) * (p.tension - 1);
   const transverse = () => 1 - (p.weft ?? 0.035) * (p.tension - 1);
+  // DOM annotations follow the cloth mesh and never enter the camera pipeline.
+  const markers = document.createElement("div");
+  markers.id = "rigPins";
+  container.append(markers);
+  let annotations = [];
+  function projectMarks() {
+    if (!cloth || markers.hidden) return;
+    const g = cloth.geometry;
+    const { widthSegments: nx, heightSegments: ny } = g.parameters;
+    const point = new T.Vector3();
+    annotations.forEach((d, i) => {
+      const node = markers.children[i];
+      const u = 0.5 + ((s.x - d.x) * longitudinal()) / span;
+      const v = 0.5 + d.y / p.width;
+      node.hidden = u < 0 || u > 1 || v < 0 || v > 1;
+      if (node.hidden) return;
+      const index = Math.round(v * ny) * (nx + 1) + Math.round(u * nx);
+      point.set(
+        (u - 0.5) * span,
+        g.attributes.position.getY(index),
+        d.y * transverse() + s.lateral,
+      );
+      point.project(cam);
+      node.hidden = Math.abs(point.z) > 1;
+      node.style.left = (point.x + 1) * 50 + "%";
+      node.style.top = (1 - point.y) * 50 + "%";
+    });
+  }
   function paint(defects) {
+    annotations = defects;
+    if (markers.childElementCount !== defects.length) {
+      markers.replaceChildren(
+        ...defects.map((_, i) => {
+          const pin = document.createElement("span");
+          pin.textContent = i + 1;
+          return pin;
+        }),
+      );
+    }
     mask.fillStyle = "#fff";
     mask.fillRect(0, 0, 2048, 1024);
     ink.clearRect(0, 0, 2048, 1024);
@@ -457,7 +495,13 @@ export function rig(container, onAdd, onDrag) {
       ctx.fillStyle =
         {
           hole: "#000",
-          paint: "#562836",
+          paint:
+            {
+              black: "#171619",
+              blue: "#28499a",
+              red: "#b02e2b",
+              gray: "#85817e",
+            }[d.color] || "#171619",
           spot: "#141313",
           object: "#424952",
           thread: "#67392a",
@@ -626,7 +670,8 @@ export function rig(container, onAdd, onDrag) {
     line = null,
     drag = null;
   function view(name) {
-    if (name === "wire") {
+    if (name === "pins") markers.hidden = !markers.hidden;
+    else if (name === "wire") {
       wire = !wire;
       style();
     } else if (name === "technical") {
@@ -667,11 +712,15 @@ export function rig(container, onAdd, onDrag) {
   }
   c.addEventListener("dblclick", (e) => {
     const h = pick(e);
-    if (!measuring && h?.object === cloth)
-      onAdd(
-        s.x - h.point.x / longitudinal(),
-        (h.point.z - s.lateral) / transverse(),
+    if (measuring) return notify("Kusur eklemek için Ölç modunu kapatın.");
+    if (h?.object !== cloth)
+      return notify(
+        "Krem kumaşa çift tıklayın veya sağdaki kamerayı kullanın.",
       );
+    onAdd(
+      s.x - h.point.x / longitudinal(),
+      (h.point.z - s.lateral) / transverse(),
+    );
   });
   c.addEventListener(
     "pointerdown",
@@ -729,6 +778,7 @@ export function rig(container, onAdd, onDrag) {
   renderer.setAnimationLoop(() => {
     if (dirty && p && container.clientWidth) {
       renderer.render(scene, cam);
+      projectMarks();
       dirty = false;
     }
   });

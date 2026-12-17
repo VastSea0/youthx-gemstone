@@ -371,3 +371,91 @@ label select {
 #extra .detail {
   color: var(--gold);
 }
+#cam,
+#surface,
+#largeCamera {
+  cursor: crosshair;
+}
+#largeCamera {
+  width: 100%;
+  aspect-ratio: 16/9;
+}
+#markNote {
+  color: var(--gold);
+  font-size: 12px;
+  margin: 5px 0;
+}
+#markNote:empty {
+  display: none;
+}
+.markActions,
+.markHeader,
+#markList > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.markActions small,
+.markHeader small {
+  margin-left: auto;
+}
+.markHeader b {
+  font-size: 18px;
+}
+.markPreview {
+  position: relative;
+  max-width: 100%;
+  width: min(100%, 83vh);
+  margin: 0 auto;
+  background: #11161b;
+}
+#surface {
+  width: 100%;
+  aspect-ratio: 16/9;
+  display: block;
+}
+#pins,
+#rigPins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#pins span,
+#rigPins span {
+  position: absolute;
+  transform: translate(5px, -100%);
+  background: #171d24;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  font: bold 11px/18px Consolas;
+  text-align: center;
+  min-width: 20px;
+}
+#markList > div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+#markList small {
+  margin-left: auto;
+}
+#markList button {
+  padding: 3px 8px;
+}
+
+#views button.active {
+  color: var(--gold);
+  background: #384049;
+}
+#rigPins span:before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: -7px;
+  border: 1px solid #ffb544;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 1px #18181888;
+}
