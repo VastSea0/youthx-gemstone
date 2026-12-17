@@ -85,3 +85,49 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['base']['wrong'],1)
         self.assertEqual(result['guard']['review'],1)
         self.assertEqual(result['guard']['exact'],0)
+
+    def test_spot_missing_from_model_is_reviewed_only_in_guard(self):
+        self.logits.fill(-7)
+        self.frame.pixels[48:51,78:81] = 15
+        for mode in (None,'shadow'):
+            result = self.detector(mode).predict(self.frame)
+            self.assertFalse(result.error or result.spots)
+        detector = self.detector()
+        result = detector.predict(self.frame)
+        self.assertIn('Siyah nokta', result.error)
+        self.assertEqual([(b.left,b.top,b.right,b.bottom) for b in result.spots],
+                         [(20,40,23,43)])
+        self.frame.pixels.fill(190)
+        self.assertFalse(detector.predict(self.frame).spots)
+
+    def test_spots_preserve_existing_class_and_ignore_background(self):
+        self.frame.pixels[40:46,80:86] = 10
+        self.frame.pixels[120:124,152:156] = 20
+        self.frame.pixels[30:36,5:11] = 10
+        result = self.detector().predict(self.frame)
+        self.assertEqual(result.flags, (True,False))
+        self.assertEqual(len(result.spots),2)
+
+    def test_weave_line_noise_ink_and_gradient(self):
+        from youthx.black_spots import black_spots
+        area = self.frame.pixels
+        area[:] = np.linspace(95,220,320)[None,:,None]
+        area[30,100] = 0
+        area[60:62,80:170] = 10
+        area[100:106,110:116] = [15,20,140]
+        self.assertFalse(black_spots(area))
+        area.fill(180)
+        for i in range(10,160,15):
+            area[50:54,i:i+4] = 80
+        self.assertFalse(black_spots(area))
+        area[100:104,120:124] = 5
+        self.assertEqual(len(black_spots(area)),1)
+
+    def test_spots_on_noisy_fabric(self):
+        from youthx.black_spots import black_spots
+        rng = np.random.default_rng(12)
+        for size in (3,5,8,12):
+            area = rng.integers(125,171,(164,160,3),dtype=np.uint8)
+            self.assertFalse(black_spots(area))
+            area[40:40+size,80:80+size] = 35
+            self.assertEqual(len(black_spots(area)),1)
