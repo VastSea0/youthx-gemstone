@@ -389,6 +389,7 @@ function showFrame(d) {
       : "") +
     (r?.surface
       ? r.surface.label +
+        (r.surface.panel ? " · " + r.surface.panel : "") +
         (r.surface.clipped ? " · En kadraja sığmayabilir" : "")
       : m
         ? q.algorithm === "Experimental"
@@ -500,12 +501,14 @@ function showFrame(d) {
       image(r?.preview, 65) +
       (r?.surface
         ? row("Tam yüzey", r.surface.label) +
+          (r.surface.panel ? row("Panel", r.surface.panel) : "") +
           r.surface.items
             .slice(0, 12)
             .map((item) =>
               row(
                 fmt(item.mm, 2) + " mm · " + item.box.slice(0, 2).join(", "),
-                item.reason,
+                item.reason +
+                  (item.gain != null ? " · Δ " + fmt(item.gain, 1) : ""),
               ),
             )
             .join("")

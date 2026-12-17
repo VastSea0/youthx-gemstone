@@ -32,6 +32,41 @@ class ScanLoopTests(unittest.TestCase):
         self.assertEqual(paint["miss"], 0)
         self.assertNotIn("hole", [item["kind"] for item in paint["items"]])
 
+    def test_shadow_compression(self):
+        for case in list(scenarios(97241, 23))[1:3]:
+            with self.subTest(case=case["kind"]):
+                self.assertTrue(evaluate(case)["correct"])
+
+    def test_motion_blurred_dots(self):
+        for i in (5, 13, 21, 31):
+            with self.subTest(i=i):
+                case = list(scenarios(1812, i))[3]
+                self.assertEqual(case["defects"][0]["size"], 0.2)
+                self.assertTrue(evaluate(case)["correct"])
+
+    def test_weak_motion_trace(self):
+        for seed, i in [(41873, 14), (4051, 7)]:
+            clean, _, _, dot = scenarios(seed, i)
+            self.assertTrue(evaluate(clean)["correct"])
+            self.assertTrue(evaluate(dot)["correct"])
+
+    def test_sensor_outliers(self):
+        for i in (1, 2, 3):
+            p = dict(
+                res=1920,
+                width=150,
+                noise=5,
+                light=0.65 + 0.15 * i,
+                shadow=0.4,
+                focus=150,
+                height=150,
+                angle=3,
+                dead=True,
+                jpeg=85,
+            )
+            r = evaluate(dict(p=p, defects=[], seed=700 + i, v=10, kind="clean"))
+            self.assertEqual(r["fp"], 0)
+
     def test_resume(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

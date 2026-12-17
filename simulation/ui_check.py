@@ -72,6 +72,11 @@ def run():
                 page.keyboard.press("d")
                 page.keyboard.press("d")
             click("Aydınlatma")
+            page.check("#p_verifyPanel")
+            pair = tick()["result"]["surface"]
+            assert pair["panel"] == "Çift ışık"
+            assert any(item.get("gain", 0) > 70 for item in pair["items"])
+            page.uncheck("#p_verifyPanel")
             page.uncheck("#p_ledLeft")
             page.check("#p_shadow")
             assert tick()["p"]["shadow"] == 1

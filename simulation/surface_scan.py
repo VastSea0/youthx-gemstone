@@ -1,6 +1,7 @@
 """Full-frame jersey inspection. Inputs are pixels and camera scale only."""
 
 from time import perf_counter
+from functools import lru_cache
 import cv2 as cv
 import numpy as np
 
@@ -12,12 +13,34 @@ LABELS = {
 }
 
 
+def has_weave(gray):
+    """A dim plate can be bright enough to pass the intensity gate.
+    Check for repeating texture away from the main illumination gradient.
+    """
+    h, w = gray.shape
+    if min(w, h) < 64:
+        return False
+    radius = min(64, w // 8, h // 4)
+    for x in (w // 2, w // 4, 3 * w // 4):
+        tile = gray[h // 2 - radius : h // 2 + radius, x - radius : x + radius].astype(
+            np.float32
+        )
+        detail = np.clip(tile - cv.blur(tile, (17, 17)), -10, 10)
+        energy = float(np.mean(detail * detail))
+        threshold = max(0.45, 0.09 * energy)
+        # Ignore short-range sensor and JPEG correlations.
+        for axis in (detail, detail.T):
+            if any(np.mean(axis[k:] * axis[:-k]) > threshold for k in range(3, 16)):
+                return True
+    return False
+
+
 def fabric_mask(gray):
     """Estimate the outer textile boundary, preserving dark internal openings."""
     h, w = gray.shape
     bright = float(np.percentile(gray[::6, ::6], 90))
     mask = np.zeros_like(gray)
-    if bright < 48:
+    if bright < 48 or (bright < 125 and not has_weave(gray)):
         return mask
     smooth = cv.GaussianBlur(gray, (5, 5), 0)
     light = cv.threshold(smooth, max(38, bright * 0.49), 255, cv.THRESH_BINARY)[1]
@@ -49,7 +72,30 @@ def plate_reference(im, fabric):
     return (r - b) / np.mean([b, g, r])
 
 
-def describe(im, region, box, mm, chromatic, reference):
+def edge_strength(gray, contour):
+    """Estimate edge steepness relative to the mark's diameter and contrast."""
+    x, y, w, h = cv.boundingRect(contour)
+    if min(w, h) < 14 or min(w, h) < 0.65 * max(w, h):
+        return None
+    a, b = max(x - 6, 0), max(y - 6, 0)
+    patch = gray[b : y + h + 6, a : x + w + 6]
+    inside = np.zeros_like(patch)
+    cv.drawContours(inside, [contour], 0, 255, -1, offset=(-a, -b))
+    boundary = cv.subtract(cv.dilate(inside, None), cv.erode(inside, None))
+    core = patch[cv.erode(inside, None, iterations=3) > 0]
+    outside = patch[cv.dilate(inside, None, iterations=4) == 0]
+    if min(core.size, outside.size) < 16 or not boundary.any():
+        return None
+    contrast = float(np.median(outside)) - float(np.median(core))
+    if contrast < 35:
+        return None
+    grad = cv.magnitude(
+        cv.Sobel(patch, cv.CV_32F, 1, 0), cv.Sobel(patch, cv.CV_32F, 0, 1)
+    )
+    return float(np.percentile(grad[boundary > 0], 85)) * min(w, h) / (8 * contrast)
+
+
+def describe(im, region, box, mm, chromatic, reference, strength):
     x, y, w, h = box
     if min(w, h) < 4 or max(w, h) * mm < 1.35:
         return "spot", "Küçük koyu bölge"
@@ -72,6 +118,23 @@ def describe(im, region, box, mm, chromatic, reference):
         # Relative chroma is more stable than absolute neutrality under
         # changes of white balance. Avoid extrapolating from weak signals.
         residual = (r - b) - reference * value
+        # At low intensities JPEG can move chroma by one or two levels.
+        # Require a sharp transition and a small colour residual together.
+        if (
+            strength is not None
+            and strength > min(w, h) * 0.24
+            and strength > 8
+            and abs(residual) < max(1.45, 0.055 * value)
+            and residual < 0.125 * value
+        ):
+            return "hole", "Keskin sınır ve zeminle uyumlu çekirdek"
+        if (
+            strength is not None
+            and strength < 0.25 * min(w, h)
+            and strength < 12
+            and residual > 0
+        ):
+            return "paint", "Yumuşak kenar ve kumaşa yakın renk"
         if residual >= max(0.85, 0.09 * value):
             return "paint", "Zemine göre kumaş tonu korunuyor"
         # Compression can quantise the pigment and plate to the same
@@ -82,6 +145,15 @@ def describe(im, region, box, mm, chromatic, reference):
     if color >= max(0.85, 0.065 * value) and r > b:
         return "paint", "Koyu bölgede kumaş tonu korunuyor"
     if not chromatic:
+        if (
+            reference is None
+            and strength is not None
+            and strength > 10
+            and color > 0.06 * value
+            and b > r
+            and strength > 0.31 * min(w, h)
+        ):
+            return "hole", "Soğuk renk kayması ve keskin sınır"
         # When highlights clip, the transition at an opening may still
         # contain unsaturated fabric pixels. Require a local reference.
         rim = im[max(0, y - 2) : y + h + 2, max(0, x - 2) : x + w + 2]
@@ -94,6 +166,71 @@ def describe(im, region, box, mm, chromatic, reference):
     if color <= max(0.38, 0.035 * value):
         return "hole", "Nötr, koyu açıklık adayı"
     return "unknown", "Renk ayrımı zayıf"
+
+
+def compact_dip(gray, x, y, w, h):
+    # Smoothing expands one dead sensor pixel into a 2x2 blob. Check for
+    # supporting neighbours in the original, relative to local noise.
+    a, b = max(0, x - 6), max(0, y - 6)
+    patch = gray[b : y + h + 5, a : x + w + 5]
+    inner = gray[max(0, y - 1) : y + h, max(0, x - 1) : x + w]
+    ring = np.ones_like(patch, dtype=bool)
+    ring[max(0, y - b - 1) : y - b + h, max(0, x - a - 1) : x - a + w] = False
+    samples = patch[ring]
+    if len(samples) < 12:
+        return False
+    level = float(np.median(samples))
+    sigma = 1.4826 * np.median(np.abs(samples - level))
+    low = inner < level - max(0.235 * level, 3.6 * sigma, 18)
+    return bool(np.any(low[1:] & low[:-1]) or np.any(low[:, 1:] & low[:, :-1]))
+
+
+@lru_cache(maxsize=4)
+def contrast_table(fraction, minimum):
+    levels = np.arange(256, dtype=np.uint8)
+    return np.maximum(cv.convertScaleAbs(levels, alpha=fraction), minimum)
+
+
+def contrast_mask(signal, background, fraction, minimum, mask):
+    """Both operands are binary images. Avoid a separate masked copy."""
+    threshold = cv.LUT(background, contrast_table(fraction, minimum))
+    candidate = cv.compare(signal, threshold, cv.CMP_GT)
+    return cv.bitwise_and(candidate, mask, dst=candidate)
+
+
+def add_small_spots(gray, mask, mm, found):
+    """Look for compact dips lost to motion blur. Reject isolated dead pixels."""
+    smooth = cv.blur(gray, (2, 2))
+    upper = cv.morphologyEx(smooth, cv.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    dip = cv.subtract(upper, smooth)
+    seeds = contrast_mask(dip, upper, 0.265, 22, mask)
+    candidates, _ = cv.findContours(seeds, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
+    if not candidates:
+        return
+    excluded = cv.bitwise_not(mask)
+    for d in found:
+        x, y, w, h = d["box"]
+        cv.rectangle(excluded, (x - 5, y - 5), (x + w + 5, y + h + 5), 255, -1)
+    for c in candidates:
+        x, y, w, h = cv.boundingRect(c)
+        if max(w, h) > 7 or w * h < 3 or min(w, h) < 0.18 * max(w, h):
+            continue
+        if excluded[max(0, y - 3) : y + h + 3, max(0, x - 3) : x + w + 3].any():
+            continue
+        support = cv.countNonZero(seeds[y : y + h, x : x + w])
+        if support < 3:
+            continue
+        if not compact_dip(gray, x, y, w, h):
+            continue
+        found.append(
+            dict(
+                spot=True,
+                box=[x, y, w, h],
+                kind="spot",
+                reason="Yerel kontrastı yüksek küçük iz",
+                mm=round(max(w, h) * mm, 3),
+            )
+        )
 
 
 def scan(im, mm):
@@ -125,11 +262,7 @@ def scan(im, mm):
         kernel = np.ones((2 * radius + 1,) * 2, np.uint8)
         base = cv.resize(cv.morphologyEx(small, cv.MORPH_CLOSE, kernel), (w, h))
         signal = cv.subtract(base, gray)
-        dark = cv.bitwise_and(
-            cv.compare(signal, cv.convertScaleAbs(base, alpha=0.43), cv.CMP_GT),
-            cv.threshold(signal, 32, 255, cv.THRESH_BINARY)[1],
-            mask=fabric,
-        )
+        dark = contrast_mask(signal, base, 0.43, 32, fabric)
         candidates, _ = cv.findContours(dark, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
         reference = plate_reference(im, fabric) if candidates else None
         # Soft pigment edges may split into tiny islands. Suppress weak
@@ -160,6 +293,8 @@ def scan(im, mm):
                 and cv.mean(signal[y : y + b, x : x + a], mask=local)[0] < 60
             ):
                 continue
+            if max(a, b) <= 4 and n <= 5 and not compact_dip(gray, x, y, a, b):
+                continue
             if (
                 halo is not None
                 and max(a, b) * mm < 1.2
@@ -170,13 +305,19 @@ def scan(im, mm):
                     > 0.28 * cv.mean(base[y : y + b, x : x + a], mask=local)[0]
                 ):
                     continue
-            kind, reason = describe(im, local, box, mm, chromatic, reference)
+            strength = edge_strength(gray, c)
+            kind, reason = describe(im, local, box, mm, chromatic, reference, strength)
             spot = (
                 max(a, b) * mm <= 3.35
                 and min(a, b) >= 0.45 * max(a, b)
                 and cv.mean(gray[y : y + b, x : x + a], mask=local)[0]
                 < 0.55 * cv.mean(base[y : y + b, x : x + a], mask=local)[0]
             )
+            if kind == "spot" and not spot:
+                # Short streaks can be produced by motion during exposure.
+                spot = max(a, b) <= 7 and compact_dip(gray, x, y, a, b)
+                if not spot:
+                    kind, reason = "unknown", "Uzamış koyu iz"
             found.append(
                 dict(
                     spot=spot,
@@ -186,6 +327,8 @@ def scan(im, mm):
                     mm=round(max(a, b) * mm, 3),
                 )
             )
+        if mm <= 0.13:
+            add_small_spots(gray, interior, mm, found)
     found.sort(key=lambda d: d["mm"], reverse=True)
     kinds = [d["kind"] for d in found]
     label = " + ".join(dict.fromkeys(LABELS[k] for k in kinds)) or (

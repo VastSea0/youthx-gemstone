@@ -14,6 +14,7 @@ import cv2 as cv
 import numpy as np
 from analysis_lab import analyze
 from surface_scan import scan, overlay
+from panel import confirm, suitable
 from evaluation import match, Track
 from physics import Machine
 from optics import render, geometry, placement
@@ -28,6 +29,26 @@ def session(name):
     return RUNS / name
 
 
+def panel_capture(p, marks, state):
+    """Render an independent exposure at the same simulated pose."""
+    if not p.get("verifyPanel") or p.get("freeze") or p.get("backlight"):
+        return None
+
+    def capture():
+        return render(
+            dict(p, backlight=0.85),
+            marks,
+            state["x"],
+            state["lateral"],
+            state["v"],
+            state["t"],
+            p["seed"],
+            sensor_seed=p["seed"] + 1000003,
+        )[0]
+
+    return capture
+
+
 class Lab:
     def __init__(self):
         self.machine = Machine()
@@ -36,6 +57,7 @@ class Lab:
         self.count = 0
         self.scenes = deque(maxlen=2048)
         self.gemstone = False
+        self.panel_frame = None
         self.analysis_frame = None
         self.analysis_data = None
         self.track = Track()
@@ -49,6 +71,8 @@ class Lab:
             p.get(k)
             for k in (
                 "algorithm",
+                "verifyPanel",
+                "backlight",
                 "holeThreshold",
                 "paintThreshold",
                 "roiX",
@@ -97,7 +121,9 @@ class Lab:
         if p.get("halt"):
             self.last = None
         elif not p.get("gemstone"):
-            self.last = self.process(self.frame, data, p)
+            self.last = self.process(
+                self.frame, data, p, panel_capture(p, q["defects"], state)
+            )
         elif state["event"] and (
             not self.last or self.last["time"] != state["event"]["t"]
         ):
@@ -117,6 +143,7 @@ class Lab:
                     capture=e["t"],
                 ),
                 old,
+                panel_capture(old, marks, e),
             )
         if (
             self.last
@@ -146,13 +173,20 @@ class Lab:
                         cv.imencode(".png", self.analysis_frame)[1].tobytes()
                     )
                 data["analysisSource"] = source.name
+            if self.last and self.panel_frame is not None:
+                directory = path / "panel"
+                directory.mkdir(exist_ok=True)
+                directory.joinpath(name.name + ".png").write_bytes(
+                    cv.imencode(".png", self.panel_frame)[1].tobytes()
+                )
             name.with_suffix(".png").write_bytes(
                 cv.imencode(".png", self.frame)[1].tobytes()
             )
             name.with_suffix(".json").write_text(json.dumps(data))
         return dict(data, image=encode(self.frame))
 
-    def process(self, im, data, p):
+    def process(self, im, data, p, second=None):
+        self.panel_frame = None
         self.analysis_frame = im
         self.analysis_data = {k: data[k] for k in ("capture", "truth", "scale")}
         r = analyze(im, p)
@@ -160,6 +194,12 @@ class Lab:
         surface = None
         if full:
             surface, mask = scan(im, data["scale"])
+            if p.get("verifyPanel") and any(suitable(d) for d in surface["items"]):
+                if second is None:
+                    surface["panel"] = "İkinci kare yok · tek ışık"
+                else:
+                    self.panel_frame = second()
+                    confirm(im, self.panel_frame, surface, mask)
             preview = overlay(im, surface, mask)
         else:
             preview = im.copy()
@@ -216,7 +256,17 @@ def replay(q):
                 ),
                 1,
             )
-        data["result"] = Lab().process(raw, data.get("analysis", data), q["p"])
+        source = path / "panel" / frame.name
+
+        def recorded_panel():
+            return cv.imdecode(np.frombuffer(source.read_bytes(), np.uint8), 1)
+
+        data["result"] = Lab().process(
+            raw,
+            data.get("analysis", data),
+            q["p"],
+            recorded_panel if source.is_file() else None,
+        )
     return dict(data, image=encode(im), total=len(frames))
 
 

@@ -42,6 +42,7 @@ export const groups = {
     ["ambientLight", "Ortam", 0.12, 0, 1, 0.01],
     ["external", "Harici", 0, 0, 1, 0.05],
     ["shadow", "Gölge", 0],
+    ["verifyPanel", "Çift ışık doğrulaması", 0],
     ["backlight", "Alt panel", 0, 0, 1, 0.1],
     ["flicker", "Titreşim", 0, 0, 1, 0.05],
     ["hz", "Frekans · Hz", 100, 1, 500],

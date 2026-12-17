@@ -70,6 +70,41 @@ class SurfaceTests(unittest.TestCase):
         self.assertFalse(r["boxes"])
         self.assertEqual(r["label"], "Kumaş seçilemedi")
 
+    def test_bare_plate_under_strong_lights(self):
+        for substrate in [55, 80]:
+            for jpeg in [85, 100]:
+                p = dict(
+                    res=960,
+                    height=150,
+                    focus=150,
+                    camX=200,
+                    width=145,
+                    substrate=substrate,
+                    light=1.3,
+                    noise=1.6,
+                    jpeg=jpeg,
+                )
+                im, _ = render(p, [], 0, 0, 10, 0, 17)
+                r, m = scan(im, geometry(p)[2])
+                self.assertEqual(r["label"], "Kumaş seçilemedi")
+                self.assertFalse(m.any())
+
+    def test_dim_fabric(self):
+        for res in (640, 960, 1920):
+            p = dict(
+                res=res,
+                height=130,
+                focus=130,
+                width=145,
+                light=0.35,
+                noise=1.6,
+                jpeg=85,
+            )
+            im, _ = render(p, [], 0, 0, 10, 0, 17)
+            r, m = scan(im, geometry(p)[2])
+            self.assertGreater(r["fraction"], 0.99)
+            self.assertFalse(r["items"])
+
     def test_neutral(self):
         im = np.full((360, 640, 3), 170, np.uint8)
         im[80:110, 120:150] = 16

@@ -310,7 +310,7 @@ def _sensor(frame, p, v, t, seed):
     return frame
 
 
-def render(p, defects, x, lateral, v, t, seed):
+def render(p, defects, x, lateral, v, t, seed, *, sensor_seed=None):
     """Return raw BGR8 frame and separate geometric annotations before PSF."""
     w, h, mm = geometry(p)
     g = p.get
@@ -363,4 +363,4 @@ def render(p, defects, x, lateral, v, t, seed):
     if g("wb", 1) != 1:
         cloth *= np.array([1 / g("wb", 1), 1, g("wb", 1)], dtype="f")
     frame = np.clip(cloth, 0, 255).astype("uint8")
-    return _sensor(frame, p, v, t, seed), truth
+    return _sensor(frame, p, v, t, seed if sensor_seed is None else sensor_seed), truth

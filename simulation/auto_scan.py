@@ -12,6 +12,8 @@ import numpy as np
 from evaluation import match
 from optics import _surface, geometry, render
 from surface_scan import scan
+from panel import confirm, suitable
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT / "runs" / "auto"
@@ -67,6 +69,19 @@ def evaluate(case):
     im, truth = render(p, case["defects"], 0, 0, case["v"], 0, case["seed"])
     mm = geometry(p)[2]
     r, m = scan(im, mm)
+    single = r["label"]
+    if case.get("panel") and any(suitable(d) for d in r["items"]):
+        on, _ = render(
+            dict(p, backlight=0.85),
+            case["defects"],
+            0,
+            0,
+            case["v"],
+            0,
+            case["seed"],
+            sensor_seed=case["seed"] + 1000003,
+        )
+        confirm(im, on, r, m)
     kind = case["kind"]
     if len(truth) != len(case["defects"]):
         raise ValueError("Invisible test mark")
@@ -80,6 +95,7 @@ def evaluate(case):
     ref = np.abs(next(_surface(p, 0, 0, case["v"], 0))) <= p["width"] / 2
     return dict(
         case,
+        single=single,
         correct=ok,
         fp=q["fp"],
         miss=q["fn"],
@@ -114,24 +130,37 @@ def summarize(rows):
 
 
 def save(path, contents):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(contents, encoding="utf8")
-    tmp.replace(path)
+    tmp = path.with_suffix("." + uuid4().hex + ".tmp")
+    try:
+        tmp.write_text(contents, encoding="utf8")
+        for attempt in range(7):
+            try:
+                tmp.replace(path)
+                return
+            except PermissionError:
+                if attempt == 6:
+                    raise
+                time.sleep(0.05 * 2**attempt)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
-def run(seed=None, groups=GROUPS, store=STORE):
+def run(seed=None, groups=GROUPS, store=STORE, *, panel=False):
     store.mkdir(exist_ok=True, parents=True)
     digest = hashlib.sha256(
         b"".join(
             (ROOT / name).read_bytes()
             for name in [
                 "auto_scan.py",
+                "panel.py",
                 "surface_scan.py",
                 "optics.py",
                 "evaluation.py",
             ]
         )
     ).hexdigest()[:12]
+    if panel:
+        digest = "panel" + digest
     if seed is None:
         partial = sorted(
             p
@@ -146,13 +175,13 @@ def run(seed=None, groups=GROUPS, store=STORE):
     for i in range(groups):
         file = folder / f"{i:03}.json"
         if not file.exists():
-            batch = [evaluate(c) for c in scenarios(seed, i)]
+            batch = [evaluate(dict(c, panel=panel)) for c in scenarios(seed, i)]
             save(file, json.dumps(batch, ensure_ascii=False, indent=2))
         rows.extend(json.loads(file.read_text(encoding="utf8")))
         stats = summarize(rows)
         save(
             folder / "README.md",
-            f"# Tarama {seed} · {i + 1}/{groups} grup\n\nKod özeti {digest}. Sürdürmek için simulation klasöründe `.venv\\Scripts\\python.exe auto_scan.py --seed {seed} --groups {groups}` çalıştırın.\n\n```json\n"
+            f"# Tarama {seed} · {i + 1}/{groups} grup\n\nKod özeti {digest}. Sürdürmek için simulation klasöründe `.venv\\Scripts\\python.exe auto_scan.py --seed {seed} --groups {groups}{' --panel' if panel else ''}` çalıştırın.\n\n```json\n"
             + json.dumps(stats, ensure_ascii=False, indent=2)
             + "\n```\n",
         )
@@ -167,6 +196,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--groups", type=int, choices=range(1, 501), metavar="1..500", default=GROUPS
     )
+    parser.add_argument("--panel", action="store_true")
     args = parser.parse_args()
     cv.setNumThreads(4)
-    run(args.seed, args.groups)
+    run(args.seed, args.groups, panel=args.panel)

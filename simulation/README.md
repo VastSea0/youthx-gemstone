@@ -38,7 +38,38 @@ Her dört kareden sonra yerel `runs/auto/<tohum>-<grup sayısı>-<kod özeti>/` 
 
 İlk düzeltmede 1812 grubunun 024 numaralı JPEG 85 örneğinde boya delik sayıldı. Renk yakınlığı koşulunu sıkılaştırınca bu karar belirsiz oldu. İki delik daha belirsiz kaldı. [Regresyon testleri](test_auto_scan.py) bu olayı, iki yönde renk kaymasını, eşlenmiş kareleri ve kesintiden devamı denetler. 41 test geçti. Son iki turda maske kapsamı %99,85, tarayıcı P95 yaklaşık 18 ms. İki tur birlikte çalıştı.
 
-**Sıradaki iş.** Kontrol tohumu 97241, grup 023, 6 mm delik boya sayıldı. JPEG 95, beyaz dengesi 1,10, zemin 15, gölge 0,6. Önce bu sahneyi aynı koşullarda sıkıştırmasız ve gölgesiz ayrı ayrı üretin. Koyu sinyalde referansın güvenilirliğini ölçün. Tohum 1812 grupları 005, 013, 021, 031 içindeki 0,2 mm izler de kaçtı. Eski tohumları geliştirme için kullanıp yeni kontrol grubu ayırın. Hedefler henüz sağlanmadı.
+**İlk turdaki takip konusu.** Kontrol tohumu 97241, grup 023, 6 mm delik boya sayıldı. JPEG 95, beyaz dengesi 1,10, zemin 15, gölge 0,6. Önce bu sahneyi aynı koşullarda sıkıştırmasız ve gölgesiz ayrı ayrı üretin. Koyu sinyalde referansın güvenilirliğini ölçün. Tohum 1812 grupları 005, 013, 021, 031 içindeki 0,2 mm izler de kaçtı. Eski tohumları geliştirme için kullanıp yeni kontrol grubu ayırın. Hedefler henüz sağlanmadı.
+
+### İkinci tur · 18 Aralık 2026
+
+Tek karede 97241/023 numaralı 6 mm açıklık JPEG 95 ve gölgeyle boya sayılıyordu. JPEG kapatılınca veya gölge kaldırılınca doğru karar geri geldi. Renk farkını artık kenar geçişinin çap ve yerel kontrasta göre keskinliğiyle birlikte değerlendiriyoruz. Hareketle yayılan küçük izler için ikinci geçiş eklendi. Ölü pikselin ortalama filtresinde genişlemesi ve çapraz gürültü çiftleri yanlış alarm ürettiği için ham komşu pikseller kontrol ediliyor. 1812/005, 013, 021, 031 noktaları ve 97241/023 delik ile boya çifti regresyon testine alındı.
+
+Yeni kontrol gruplarında tek kareli ara sürüm `be44d8375b94` toplam 96/96 temiz, 88/96 delik, 93/96 boya ve 93/96 nokta verdi. Tohumlar 4051, 6027, 8119. İki delik boya sayıldı. Üç nokta kutusu önizlemede vardı ama uzunluk oranı nedeniyle nokta sayacına girmedi. Kısa hareket izlerinin sayımı buna göre düzeltildi. Ek kutu ve zemin sızıntısı sıfırdı. Eşzamanlı yükte P95 tarama süresi 48–51 ms aralığına çıktı. Windows 4051 grubunda özet dosyasını geçici kilitledi. Tur kaldığı yerden tamamlandı. Artık geçici dosya adları ayrı ve kısa kilitlerde yazma tekrarlanıyor.
+
+### Çift ışık ve arıza incelemesi · 18 Aralık 2026
+
+**Aydınlatma → Çift ışık doğrulaması** seçeneğini Tam yüzey modunda açın. Normal alt panel değeri 0 olmalı. Uygun bir aday bulunursa simülatör aynı pozda, farklı sensör gürültüsüyle, panel gücü 0,85 olan ikinci görüntüyü üretir. Algoritma çekirdek parlaklığındaki artıştan çevredeki kumaş artışını çıkarır. Güçlü geçiş delik lehine kanıttır. Yetersiz panel yanıtında ilk karar korunur. Çelişki varsa belirsiz iz dönebilir. İkinci kare kayıtta panel klasöründe saklanır. Eski kayıtlarda ve donmuş kamerada yeni poz uydurulmaz. Yüklenen tek görüntüde bu yöntem çalışmaz.
+
+Varsayılan tek kare yöntemi korunuyor. Gerçek kamerada ikili çekim için aynı konumun korunması, senkronizasyon ve alt aydınlatma gereklidir. Buradaki eşzamanlılık ve ışık geçirgenliği benzetim varsayımlarıdır. Donanım çalıştırılmadı.
+
+| Tohumlar | Yöntem | Delik | Siyah boya | Nokta | Temiz |
+|---|---|---:|---:|---:|---:|
+| 41873, 9337, 50012 | Tek kare | 89/96 | 95/96 | 95/96 | 96/96 |
+| Aynı sahneler | Çift ışık | 96/96 | 96/96 | 95/96 | 96/96 |
+| 32671, 64103, 98321 | Tek kare | 90/96 | 90/96 | 96/96 | 96/96 |
+| Aynı sahneler | Çift ışık | 96/96 | 95/96 | 96/96 | 96/96 |
+
+İlk üç turun ardından 41873/014 numaralı zayıf hareket izini kaçıran ek tepe eşiği kaldırıldı. Son üç turda ek kutu ve zemin sızıntısı sıfır, maskenin kapsaması %99,84–99,85 oldu. 98321/011 sahnesinde ilk karar delikti, panel bunu reddetti. Doğru boya sınıfını doğrulamak için kanıt yetersiz kaldı. Tek değişkenli denemede JPEG kapatılınca, beyaz dengesi nötre dönünce, gölge kalkınca veya hareket durunca aynı boya doğru tanındı. 8119/007 ve 8119/024 deliklerini panel doğruladı. Geliştirme grubunda tek kare için de iyileştirme gerekiyor.
+
+[İnceleme aracı](investigate.py) tamamlanan turun hatalarını güncel kodla tekrar çalıştırır. Her seferinde yalnız bir kamera veya hareket ayarını değiştirir ve aynı klasöre probes.md ile probes.json yazar. Sonuç bir etkenle ilişki gösterir, kesin nedensellik kanıtı sağlamaz.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 auto_scan.py --seed 98321 --panel
+# Komutun yazdırdığı klasörü kullanın
+.\.venv\Scripts\python.exe -X utf8 investigate.py runs/auto/98321-32-panel17958009d74c
+```
+
+Yukarıdaki klasör yerel örnektir. Yeni kodla özet değişir. 42 ve 731 ara sürüm tekrarlarında 1080p nokta eşleşmesi 94/100 ve 93/100, delik 43/50 ve 42/50, boya her iki grupta 50/50 oldu. 36 kenar karesinde 72/72 eşleşme ve sıfır zemin pikseli ölçüldü. 40 gürültülü, ölü pikselli karede eski yöntem 3, yeni yöntem 0 ek kutu üretti. Kuvvetli ışıkta kadrajı dolduran boş levha sorunu için loş karelerde doku tekrarı kontrolü eklendi. Dokusuz veya düşük çözünürlüklü loş yüzeylerde çekim tekrarı gerekebilir. Tek işlemde 30 temiz kare üzerinde tarama P95 yaklaşık 26 ms'den 18 ms'ye indi. Bu süre render, ikinci poz, önizleme ve ONNX sürelerini içermez.
 
 ## Başlatma
 
