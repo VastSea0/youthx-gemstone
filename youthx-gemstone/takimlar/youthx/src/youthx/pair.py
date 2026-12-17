@@ -15,6 +15,7 @@ class Decision:
     scores: tuple = ()
     hits: tuple = ()
     error: str = ""
+    spots: tuple = ()
 
     @property
     def flags(self):
@@ -154,16 +155,21 @@ class PairDetector:
         try:
             scores = patch_scores(logits)
             reason = self.review.check(frame, area, logits, scores, self.thresholds, base)
+            spots = self.review.spots
+            locations = [(b.left,b.top,b.right,b.bottom) for b in spots]
             print(f"Review #{frame.number} {self.mode} delik/sprey/renk/nesne="
                   f"{scores.round(3).tolist()} temel={base.error or base.flags} "
-                  f"inceleme={reason or '-'}", flush=True)
+                  f"inceleme={reason or '-'} noktalar={locations}", flush=True)
         except Exception as exc:
             self.review.previous = None
             print(f"Review hatası: {exc}", flush=True)
+            spots = ()
             reason = "İnceleme hatası"
         if self.mode == "guard" and reason and not base.error:
             prefix = "DURDUR · " if base.hits else ""
-            return Decision(frame, error=prefix + reason)
+            return Decision(frame, error=prefix + reason, spots=spots)
+        if self.mode == "guard" and spots:
+            return replace(base, spots=spots)
         return base
 
     def run(self):
