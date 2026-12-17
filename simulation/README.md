@@ -71,6 +71,22 @@ Varsayılan tek kare yöntemi korunuyor. Gerçek kamerada ikili çekim için ayn
 
 Yukarıdaki klasör yerel örnektir. Yeni kodla özet değişir. 42 ve 731 ara sürüm tekrarlarında 1080p nokta eşleşmesi 94/100 ve 93/100, delik 43/50 ve 42/50, boya her iki grupta 50/50 oldu. 36 kenar karesinde 72/72 eşleşme ve sıfır zemin pikseli ölçüldü. 40 gürültülü, ölü pikselli karede eski yöntem 3, yeni yöntem 0 ek kutu üretti. Kuvvetli ışıkta kadrajı dolduran boş levha sorunu için loş karelerde doku tekrarı kontrolü eklendi. Dokusuz veya düşük çözünürlüklü loş yüzeylerde çekim tekrarı gerekebilir. Tek işlemde 30 temiz kare üzerinde tarama P95 yaklaşık 26 ms'den 18 ms'ye indi. Bu süre render, ikinci poz, önizleme ve ONNX sürelerini içermez.
 
+### Yakın kusurlar ve kesintisiz deneyler · 18 Aralık 2026
+
+[Yakınlık testi](test_nearby.py) aynı görüntüde bir delik, bir siyah boya ve iki küçük nokta üretir. 6 mm çaplı her lekenin yanına 0,4 mm nokta yerleştirilir. Kenarlar arasındaki boşluk 0,25, 0,5, 1 veya 2 mm olur. Kontrol karesinde yalnız noktalar kaldırılır. Çift ışıkla sınıf ve konum bire bir eşleştirilir.
+
+130000 tohumlu 40 karede eski çevre filtresi 80 noktanın 57'sini buldu. Birkaç koyu pikselden oluşan çekirdeği koruyunca 80/80 oldu. 273100 kontrol tohumunda da 80/80 bulundu. İki dizinin 80 noktasız kontrol karesinde ek kutu çıkmadı. Toplam 160 karede 320 büyük iz eşleşti. Büyük kusurlar bu deneyde daireseldir. Bitişik ve üst üste binmiş izlere genelleme yapılmamalı.
+
+[Deney dizisi](campaign.py) varsayılan tek kare tarayıcısını ardışık yeni tohumlarla ölçer. Her turdan sonra en çok üç sorunlu sahneye tek değişkenli kontroller uygular. Kaynakları veya ağırlıkları kendisi değiştirmez. Kod değişirse, üç ardışık tur hedeflere ulaşırsa ya da süre veya tur sınırı dolarsa durur. Süre kontrolü tur sınırında yapılır. Yeniden başlatırken aynı komutu kullanın. Süre yeniden başlar, aynı sürümde tamamlanmış turlar tekrar hesaplanmaz. Deney klasörüne boş bir STOP dosyası koymak da o turdan sonra durdurur.
+
+```powershell
+# simulation klasöründe
+.\.venv\Scripts\python.exe -X utf8 test_nearby.py --seed 273100
+.\.venv\Scripts\python.exe -X utf8 campaign.py --start 2201800 --minutes 260 --rounds 240
+```
+
+**Devam noktası.** 00.28'de başlayan dizinin cihazdaki günlüğü `runs/auto/series-2201800-e080f60ed0f1/README.md`. Dizi özeti tur başına, alt klasörlerdeki README dosyaları dört kare başına güncellenir. İlk tohum 2201800, kod özeti d7003212eee3. İlk turda delik 29/32, boya 31/32, nokta ve temiz 32/32, ek kutu ve zemin sızıntısı sıfır. Önce dizinin günlüğünü ve probes.md sonuçlarını inceleyin. Tek karede yinelenen en sık hatayı yeni bir regresyon testiyle ele alın. Deneysel çift ışık sonuçlarını tek kare hedeflerini kapatmak için kullanmayın. Sonraki adımda JPEG ile beyaz dengesinin birbirini nasıl etkilediğini ve gerçek sahada aynı kare çiftinin elde edilip edilemeyeceğini ayrı değerlendirin.
+
 ## Başlatma
 
 Depoyu ilk kez alıyorsanız yetkili GitHub hesabıyla aşağıdaki komutları çalıştırın. Mevcut kopyada yeni klon oluşturmayın. Önce `git status -sb` ile yerel değişikliklere ve açık dala bakın.

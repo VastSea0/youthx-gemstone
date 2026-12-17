@@ -145,9 +145,8 @@ def save(path, contents):
         tmp.unlink(missing_ok=True)
 
 
-def run(seed=None, groups=GROUPS, store=STORE, *, panel=False):
-    store.mkdir(exist_ok=True, parents=True)
-    digest = hashlib.sha256(
+def scan_version():
+    return hashlib.sha256(
         b"".join(
             (ROOT / name).read_bytes()
             for name in [
@@ -159,6 +158,11 @@ def run(seed=None, groups=GROUPS, store=STORE, *, panel=False):
             ]
         )
     ).hexdigest()[:12]
+
+
+def run(seed=None, groups=GROUPS, store=STORE, *, panel=False):
+    store.mkdir(exist_ok=True, parents=True)
+    digest = scan_version()
     if panel:
         digest = "panel" + digest
     if seed is None:

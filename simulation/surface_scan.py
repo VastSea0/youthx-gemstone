@@ -300,11 +300,15 @@ def scan(im, mm):
                 and max(a, b) * mm < 1.2
                 and halo[y + b // 2, x + a // 2]
             ):
-                if (
-                    cv.mean(gray[y : y + b, x : x + a], mask=local)[0]
-                    > 0.28 * cv.mean(base[y : y + b, x : x + a], mask=local)[0]
-                ):
-                    continue
+                patch = gray[y : y + b, x : x + a]
+                background = cv.mean(base[y : y + b, x : x + a], mask=local)[0]
+                # Motion and antialiasing dilute the mean of tiny spots.
+                # A dark core with multiple pixels remains reliable beside
+                # a larger mark. Weak detached edge fragments lack one.
+                if cv.mean(patch, mask=local)[0] > 0.28 * background:
+                    core = (local > 0) & (patch < 0.20 * background)
+                    if np.count_nonzero(core) < 2:
+                        continue
             strength = edge_strength(gray, c)
             kind, reason = describe(im, local, box, mm, chromatic, reference, strength)
             spot = (
