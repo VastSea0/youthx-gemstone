@@ -73,3 +73,15 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('Sınırda',detector.predict(self.frame).error)
         self.frame.surface = 'setup'
         self.assertIn('Kalibrasyon',detector.predict(self.frame).error)
+
+    def test_offline_review_is_not_counted_as_a_correct_prediction(self):
+        from PIL import Image
+        from training.check_review import evaluate
+        Image.fromarray(self.frame.pixels).save(self.root/'sample.png')
+        manifest = self.root/'labels.csv'
+        manifest.write_text('path,label\nsample.png,paint\n')
+        self.logits[6:8,7,:2] = [.04,-.04]
+        result = evaluate(manifest, self.detector().net, [.425,.5])['paint']
+        self.assertEqual(result['base']['wrong'],1)
+        self.assertEqual(result['guard']['review'],1)
+        self.assertEqual(result['guard']['exact'],0)
