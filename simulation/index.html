@@ -1,15 +1,80 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>YouthX Digital Twin</title>
-<link rel="stylesheet" href="./style.css">
-<header><strong><i>Y</i> YouthX <b>Digital Twin</b></strong><small>Kumaş İnceleme ve Simülasyon Laboratuvarı</small><span class="push"></span><span id="model">Color v2</span><span id="status">Başlatılıyor</span></header>
-<nav></nav>
-<section id="bar"><button id="play" class="primary">Ⅱ Duraklat</button><button id="reset">↺ Sıfırla</button><button id="rec">● Kaydet</button><select id="preset"><option>Senaryo seç</option></select>
-<select id="rate"><option>0.25×</option><option selected>1×</option><option>2×</option><option>5×</option></select>
-<select id="profile"><option value="320">Düşük</option><option value="640" selected>Dengeli</option><option value="960">960 px</option><option value="1280">Yüksek</option><option value="1920">Maksimum</option></select>
-<select id="clock"><option>Native</option><option>Gemstone</option></select><span class="push"></span><button id="save">↓ Dışa aktar</button><button id="load">Yükle</button><input type=file hidden id="file" accept=".json"></section>
-<main><aside><h4>PARAMETRELER <small>ESTIMATED</small></h4><div id="settings"></div></aside>
-<article><div id="views"></div><div id="rig"></div><div id="extra" hidden></div><section id="drive"><button id="back">◀ Geri</button><button id="pull">▶ Çek</button><label>Hız <input type=range id="speed" min=".1" max="30" step=".05" value="1"></label><output id="unit">1 cm/s</output><small>W / S · A / D · SPACE</small></section></article>
-<aside id="right"><h4>SANAL KAMERA <small id="res"></small></h4><img id="cam"><h4>ANALİZ EDİLEN KARE <small id="algo"></small></h4><img id="analyzed"><div id="decision"></div><div id="scores"></div><div id="info"></div></aside></main>
-<footer><section><b>ZAMAN ÇİZELGESİ</b><span id="stats"></span></section><canvas id="plot" height="40"></canvas><div id="log"></div></footer>
-<script type=module src="./main.js"></script></html>
-
-
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>YouthX Digital Twin</title>
+  <link rel="stylesheet" href="./style.css" />
+  <header>
+    <strong><i>Y</i> YouthX <b>Digital Twin</b></strong
+    ><small>Kumaş İnceleme ve Simülasyon Laboratuvarı</small
+    ><span class="push"></span><span id="model">Color v2</span
+    ><span id="status">Başlatılıyor</span>
+  </header>
+  <nav></nav>
+  <section id="bar">
+    <button id="play" class="primary">Ⅱ Duraklat</button
+    ><button id="reset">↺ Sıfırla</button><button id="rec">● Kaydet</button
+    ><select id="preset">
+      <option>Senaryo seç</option>
+    </select>
+    <select id="rate">
+      <option>0.25×</option>
+      <option selected>1×</option>
+      <option>2×</option>
+      <option>5×</option>
+    </select>
+    <select id="profile">
+      <option value="320">Düşük</option>
+      <option value="640" selected>Dengeli</option>
+      <option value="960">960 px</option>
+      <option value="1280">Yüksek</option>
+      <option value="1920">Maksimum</option>
+    </select>
+    <select id="clock">
+      <option>Native</option>
+      <option>Gemstone</option></select
+    ><span class="push"></span><button id="save">↓ Dışa aktar</button
+    ><button id="load">Yükle</button
+    ><input type="file" hidden id="file" accept=".json" />
+  </section>
+  <main>
+    <aside>
+      <h4>PARAMETRELER <small>ESTIMATED</small></h4>
+      <div id="settings"></div>
+    </aside>
+    <article>
+      <div id="views"></div>
+      <div id="rig"></div>
+      <div id="extra" hidden></div>
+      <section id="drive">
+        <button id="back">◀ Geri</button><button id="pull">▶ Çek</button
+        ><label
+          >Hız
+          <input
+            type="range"
+            id="speed"
+            min=".1"
+            max="30"
+            step=".05"
+            value="1" /></label
+        ><output id="unit">1 cm/s</output><small>W / S · A / D · SPACE</small>
+      </section>
+    </article>
+    <aside id="right">
+      <h4>SANAL KAMERA <small id="res"></small></h4>
+      <img id="cam" />
+      <h4>ANALİZ EDİLEN KARE <small id="algo"></small></h4>
+      <img id="analyzed" />
+      <div id="decision"></div>
+      <div id="scores"></div>
+      <div id="info"></div>
+    </aside>
+  </main>
+  <footer>
+    <section><b>ZAMAN ÇİZELGESİ</b><span id="stats"></span></section>
+    <canvas id="plot" height="40"></canvas>
+    <div id="log"></div>
+  </footer>
+  <script type="module" src="./main.js"></script>
+</html>

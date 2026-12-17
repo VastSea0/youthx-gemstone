@@ -73,3 +73,15 @@ Black hat ile tüm tekrarların geçtiği en küçük denenmiş çap 0,3 mm. Ara
 
 `Machine().advance(120, dict(gemstone=1, load=1, direction=1))` ile 120 sanal saniyede 80 zamanlama olayı, 76,5 °C son sıcaklık, 961 ms son çıkarım süresi ve 1500 ms karar aralığı oluştu. Aynı deneyde yük katsayısı 2 olduğunda 42 olay, 90,2 °C, 3035 ms ve 3095 ms elde edildi. 10 mm/sn hızda kararlar arası son mesafe yaklaşık 15 ve 31 mm. Bu olaylar simüle edilen çalışma sürelerinden hesaplandı. Kart ölçümü veya gerçekleşmiş ONNX kararları sayılmamalı.
 
+
+## Tekrarlanabilirlik kontrolü
+
+4117f5e sürümünde aynı 300 sahneyi aynı parametrelerle tekrar çalıştırdık. Sınıf sayıları ve siyah nokta eşleşmeleri değişmedi. Sıcaklık, güç modu veya arka plan yükü sabitlenmedi. Bu nedenle süreler koşudan koşuya değişiyor. ONNX süresi kamera ve ön işleme süresini dışarıda bırakır.
+
+| Yerel rapor | Saniye | ONNX P50 / P95 ms |
+|---|---:|---:|
+| Karma · e374bd4c717c4842bcc14462b16fbc6d | 8,47 | 19,30 / 20,70 |
+| Nokta · fb752381143249039204fac3311d96b7 | 10,69 | 18,63 / 20,28 |
+| Delik ve boya · e5e95195935c4972b2158cf8ce6a3878 | 23,89 | 18,90 / 20,37 |
+
+Color v2 INT8 SHA-256 değeri 51ab05a717ddcf865dacfa384025186b07e7dafe45f610b8059019c1d461a517. Rapor dosyaları yereldir ve Git dışında bırakılmıştır.

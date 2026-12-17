@@ -23,3 +23,16 @@ Referans koşusu 4,022 saniyede 51 testten 42 başarılı, 1 beklenti uyuşmazl�
 simulation/verify.py ile SHA-256 listesi doğrulandı. 14 metin dosyasındaki CRLF yalnız bellekte LF biçimine çevrildi. ONNX modelinin ikili özeti doğrudan doğrulandı. prepare.smoke() kamera açmadan sonlu skorlar üretti. Sınıflandırma doğruluğu bu testin kapsamında değildir.
 
 Playwright ve Chrome ile 780 × 525 boyutlu ayrı 3B görüntü alanı açıldı. İzometrik ekran görüntüsü incelendi, yan, ön, üst, HQ, teknik, görüş konisi, ölçüm ve tel kafes komutları JavaScript hatası vermedi. Prototip fotoğrafıyla benzerlik doğrulanmadı.
+
+## Son kontroller
+
+03-Testleri-Calistir.bat ile 29/29 test 2,343 saniyede geçti. Optik 10, fizik ve zamanlama 9, üretim adaptörü 5, kayıt ve değerlendirme 5. Bunlar üretim ağacındaki 51 testten ayrıdır. Toplam 80 birim testinin referans sonuçlarında 71 başarı, 8 hata ve 1 başarısız beklenti var.
+
+- Altı sentetik görüntüde Original, Guard ve Shadow için doğrudan PairDetector ile skor, logit, kutu, karar ve aday karşılaştırmaları geçti. Bu karşılaştırma ortak RGB önizleme ve fabric varsayımından başlar.
+- 01 ile kurulum, bağımlılık denetimi, SHA ve smoke, Vite derlemesi başarılı. 02 ile yerel sunucu HTTP 200 verdi. 04 ile işlem sonlandı ve port kaydı kaldırıldı.
+- Playwright ile Chrome üzerinde 1366 × 768 ve 1920 × 1080 boyutlarında tek uçtan uca akış geçti. İleri ve geri çekme, 150 mm yükseklik, delik, boya, siyah nokta, sol LED, gölge, kamera kesme ve geri getirme, Guard, kayıt, oynatma, beş sahnelik arama, rapor bağlantısı ve Gemstone kararı denendi. WebGL2 ve WebGPU adaptörü erişilebilirdi. JavaScript kullanıldığından TypeScript kontrolü, HTTP kullanıldığından WebSocket testi yok.
+- Zamanlama, görüntü ve çıkarım için üç adet 100 sahnelik test aynı tohumlarla yinelendi. Ayrıntılar FAILURE_ANALYSIS.md içinde. Başarılı yazılım testleri modelin sınıflandırmayı doğru yaptığını göstermez.
+
+![Simülasyon](screens/laboratuvar.png)
+![Algoritmalar](screens/analiz.png)
+![Başarısızlık taraması](screens/arama.png)

@@ -1,4 +1,5 @@
 """Verify tracked assets with Windows checkout line endings, without installing."""
+
 import hashlib
 from pathlib import Path
 import sys
@@ -20,7 +21,9 @@ def verify():
                 normalized += 1
                 continue
         raise SystemExit(f"SHA-256 uyuşmazlığı • {name}")
-    print(f"SHA-256 doğrulandı. CRLF satır sonları düzeltilerek okunan metin sayısı {normalized}.")
+    print(
+        f"SHA-256 doğrulandı. CRLF satır sonları düzeltilerek okunan metin sayısı {normalized}."
+    )
     prepare.smoke()
 
 
