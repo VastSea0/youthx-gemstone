@@ -108,7 +108,8 @@ def predict(im,p,stream=None,captured=0.):
     reason = guarded.error if opts('algorithm') in ('Guard','Shadow') else base.error
     return dict(scores=scores, original=label(base),guard=label(guarded), heatmap=heat,
                 stop=bool(selected.hits or selected.error.startswith('DURDUR')),
-                boxes=boxes(selected),originalBoxes=boxes(base),guardBoxes=boxes(guarded),
+                boxes=boxes(selected),kinds=[hit.kind for hit in selected.hits],
+                originalBoxes=boxes(base),guardBoxes=boxes(guarded),
                 spots=[scale(x+r.left,y+r.top,x+r.right,y+r.bottom) for r in spots],
                 roi=scale(x,y,x+rw,y+rh),reason=reason or label(selected),
                 ms=1000*(perf_counter()-start),onnxMs=local.net.ms,surface='fabric-assumed')

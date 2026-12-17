@@ -1,12 +1,12 @@
 """Single local operator, one physics clock, no hardware access."""
 import base64, json, re, sys, threading, webbrowser, traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from time import perf_counter
-from uuid import uuid4
+from time import time_ns
+from collections import deque
 import cv2 as cv
 import numpy as np
 from analysis_lab import analyze
-from evaluation import match
+from evaluation import match,Track
 from physics import Machine
 from optics import render,geometry
 from meta import metadata,ROOT,RUNS
@@ -26,16 +26,34 @@ class Lab:
         self.frame=None
         self.last=None
         self.count=0
+        self.scenes=deque(maxlen=2048)
+        self.gemstone=False
+        self.analysis_frame=None
+        self.analysis_data=None
+        self.track=Track()
+        self.profile=None
 
     def tick(self,q):
         if q.get('reset'):
             self.__init__()
         p=q['p']
+        profile=tuple(p.get(k) for k in ('algorithm','holeThreshold','paintThreshold','roiX','roiY','roiW','roiH'))
+        if profile!=self.profile:
+            self.profile=profile
+            self.track=Track()
+            self.last=None
         if p.get('res',640) not in [320,640,960,1280,1920]:
             raise ValueError('Çözünürlük')
         self.machine.drag(*q.get('drag',[0,0]))
         if q.get('resume'):
             self.machine.resume()
+        if self.gemstone!=bool(p.get('gemstone')):
+            self.gemstone=bool(p.get('gemstone'))
+            self.last=None
+            self.pair_profile=None
+            self.scenes.clear()
+        if self.gemstone:
+            self.scenes.append((self.machine.t,p.copy(),q['defects'].copy()))
         state=self.machine.advance(min(q['dt'],5),p)
         data=dict(state=state,p=p,defects=q['defects'])
         if p.get('offline'):
@@ -48,33 +66,47 @@ class Lab:
             self.frame,self.truth=render(p,q['defects'],state['x'],state['lateral'],state['v'],state['t'],p['seed'])
             self.capture=state['t']
         data.update(truth=self.truth,capture=self.capture,scale=geometry(p)[2])
+        self.track.observe(q['defects'],self.capture,self.truth)
         if p.get('halt'):
             self.last=None
         elif not p.get('gemstone'):
             self.last=self.process(self.frame,data,p)
         elif state['event'] and (not self.last or self.last['time']!=state['event']['t']):
             e=state['event']
-            im,truth=render(p,q['defects'],e['x'],e['lateral'],e['v'],e['t'],p['seed'])
+            _,old,marks=next((v for v in reversed(self.scenes) if v[0]<e['t']),self.scenes[0])
+            im,truth=render(old,marks,e['x'],e['lateral'],e['v'],e['t'],old['seed'])
             self.last=self.process(self.frame if p.get('freeze') else im,
-                                   dict(data,truth=self.truth if p.get('freeze') else truth,capture=e['t']),p)
+                                   dict(data,truth=self.truth if p.get('freeze') else truth,
+                                        scale=geometry(old)[2],capture=e['t']),old)
         if self.last and self.last['stop'] and p.get('mode')=='motor' and p.get('autoStop'):
             self.machine.stop()
-        data.update(result=self.last,status='Donuk kare' if p.get('freeze') else 'Canlı')
+        data.update(result=self.last,tracking=self.track.snapshot(),status='Donuk kare' if p.get('freeze') else 'Canlı')
         if q.get('record'):
             path=session(q['record'])
             path.mkdir(exist_ok=True)
             if not (path/'meta.json').exists():
                 (path/'meta.json').write_text(json.dumps(metadata()))
-            name=path/str(self.count).zfill(9)
+            name=path/str(time_ns())
+            if self.last and self.analysis_frame is not self.frame:
+                data['analysis']=self.analysis_data
+                separate=path/'analysis'
+                separate.mkdir(exist_ok=True)
+                source=separate/(str(self.last['time'])+'.png')
+                if not source.exists():
+                    source.write_bytes(cv.imencode('.png',self.analysis_frame)[1].tobytes())
+                data['analysisSource']=source.name
             name.with_suffix('.png').write_bytes(cv.imencode('.png',self.frame)[1].tobytes())
             name.with_suffix('.json').write_text(json.dumps(data))
         return dict(data,image=encode(self.frame))
 
     def process(self,im,data,p):
+        self.analysis_frame=im
+        self.analysis_data={k:data[k] for k in ('capture','truth','scale')}
         r=analyze(im,p)
         preview=im.copy()
         from production import predict
         model=predict(im,p,stream=self,captured=data['capture'])
+        self.track.evaluate(data['capture'],data['truth'],model,data['scale'])
         experimental=p.get('algorithm')=='Experimental'
         active=r if experimental else model
         for box in active['boxes']:
@@ -98,7 +130,10 @@ def replay(q):
     data=json.loads(frame.with_suffix('.json').read_text())
     im=cv.imdecode(np.frombuffer(frame.read_bytes(),np.uint8),1)
     if q.get('p'):
-        data['result']=Lab().process(im,data,q['p'])
+        raw=im
+        if 'analysisSource' in data:
+            raw=cv.imdecode(np.frombuffer((path/'analysis'/data['analysisSource']).read_bytes(),np.uint8),1)
+        data['result']=Lab().process(raw,data.get('analysis',data),q['p'])
     return dict(data,image=encode(im),total=len(frames))
 
 

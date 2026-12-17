@@ -37,7 +37,7 @@ export const scenarios = [
   ['31  Bozuk ilk kareler',{corrupt:1},[hole],t=>({corrupt:+(t<1)})],
   ['32  Gürültülü sağlam yüzey',{noise:8},[]],
   ['33  Sekiz küçük nokta',{},Array.from({length:8},(_,i)=>({...spot,y:(i-3.5)*6,x:(i%2)*5}))],
-  ['34  ROI sınırında nokta',{roi:80,height:130,sensor:6.287,lens:6},[{...spot,y:54.49}]],
+  ['34  ROI sınırında nokta',{roi:80,height:130,sensor:6.287,lens:6},[{...spot,y:24.69}]],
   ['35  Pozlama dalgalanması',{ae:1},[{...paint,density:.45}]],
   ['36  Plastik altında kusur',{},[hole,{kind:'object',size:8,y:2}]],
   ['37  Gölge, delik ve boya',{shadow:1},[{...hole,y:-8},{...paint,y:8}]],
@@ -49,10 +49,11 @@ export const scenarios = [
   ['43  Analiz aralığında geçiş',{...moving,speed:12,gemstone:1,interval:2000},[{...hole,x:97}]],
   ['44  Koyu lif',{},[{kind:'thread',size:1.8,aspect:.12,density:.66}]],
   ['45  Yeniden örnekleme sınırı',{res:320},[{...spot,size:.2}]],
-  ['46  Alan filtresi deneyi',{area:100,res:640},[spot]],
+  ['46  Alan filtresi deneyi',{algorithm:'Experimental',area:100,res:640},[spot]],
   ['47  Düşük kontrastlı nokta',{pitch:.88},[{...spot,density:.18,size:.4}]],
   ['48  Yanlış referans beyazı',{wb:1.45},[]],
   ['49  Lens ve kumaş tozu',{...moving,dust:1},[spot]],
   ['50  Birleşik arızalar',{mode:'human',shake:1,tension:.4,noise:4,shadow:.9,ledLeft:0,
       gemstone:1,initialTemp:82,drop:.22},[{...hole,y:8},spot,{...paint,y:-10}]]
 ]
+

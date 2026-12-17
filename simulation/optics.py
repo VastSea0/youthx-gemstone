@@ -65,8 +65,8 @@ def _surface(p, x, lateral, v, t):
     row = ty*g('rolling',10)*.001
     tension = g('tension',1)
     slack = max(0,1-tension)
-    sx = max(.5, 1 - .035*(tension-1))
-    sy = 1 + .09*(tension-1)
+    sx = max(.5, 1 - g('weft',.035)*(tension-1))
+    sy = 1 + g('warp',.09)*(tension-1)
     u /= sx
     longitudinal = (y - v*row)/sy - x
     crease = np.sin(u*.55 + longitudinal*.19 + np.sin(.16*longitudinal))
@@ -231,3 +231,4 @@ def render(p, defects, x, lateral, v, t, seed):
         cloth *= np.array([1/g('wb',1),1,g('wb',1)],dtype='f')
     frame = np.clip(cloth,0,255).astype('uint8')
     return _sensor(frame,p,v,t,seed), truth
+

@@ -19,7 +19,7 @@ const button=(parent,label,fn)=>{
 }
 function add(x=last?.state.x||0,y=-(last?.state.lateral||0)){
  const kind=id('kind').value,size=Math.max(.1,Math.min(60,+id('size').value))
- defects.push({id:crypto.randomUUID(),kind,size,x,y,color:id('color').value,density:+id('density').value,angle:+id('orientation').value,roughness:+id('edge').value})
+ defects.push({id:crypto.randomUUID(),kind,size,x,y,color:id('color').value,density:+id('density').value,angle:+id('orientation').value,roughness:kind==='spot'?0:+id('edge').value})
  log('Kusur eklendi · '+size+' mm · '+defects.length+' kayıt')
 }
 function panel(name,open=false){
@@ -121,11 +121,11 @@ const row=(k,v)=>'<div class="row">'+k+'<b>'+v+'</b></div>'
 function showFrame(d){
  last=d
  const s=d.state,r=d.result,m=r?.model,q=d.p,w=q.sensor*q.height/q.lens,mm=w/q.res
- id('status').textContent=replay?'Kayıt':paused?'Duraklatıldı':d.status
+ id('status').style.color=d.image?'#75dcad':'#ff9284';id('status').textContent=replay?'Kayıt':paused?'Duraklatıldı':d.status
  id('res').textContent=q.res+' × '+Math.round(q.res*9/16)
  id('algo').textContent=['Original','Shadow','Guard','Experimental'].includes(q.algorithm)?q.algorithm:'—'
  for(const [k,src] of [['cam',d.image],['analyzed',r?.preview]])if(src)id(k).src=src;else id(k).removeAttribute('src')
- id('decision').textContent=(r?.stop?'DURDUR · ':'')+(m?(q.algorithm==='Experimental'?r.count+' koyu bölge':m.reason):d.image?'Analiz bekleniyor':d.status)
+ id('decision').textContent=(r?.stop&&!m?.reason?.startsWith('DURDUR')?'DURDUR · ':'')+(m?(q.algorithm==='Experimental'?r.count+' koyu bölge':m.reason):d.image?'Analiz bekleniyor':d.status)
  id('decision').classList.toggle('warn',!!r?.stop)
  id('scores').innerHTML=(m?.scores||[]).map((v,i)=>'<div class="row">'+['Delik','Koyu boya','Renkli boya','Yabancı nesne'][i]+'<span><em style="width:'+100*v+'%"></em></span><b>'+fmt(v,3)+'</b></div>').join('')
  id('info').innerHTML=row('Siyah nokta adayı',m?.spots.length??'—')+row('ONNX · CPU',fmt(m?.onnxMs,2)+' ms')+row('Görüş · mm',fmt(w)+' × '+fmt(w*9/16))+row('Ölçek',fmt(mm,4)+' mm/px')+row('Sanal sıcaklık',fmt(s.temp)+' °C')
@@ -140,8 +140,8 @@ function showFrame(d){
  const image=(src,width=100)=>src?'<img style="width:'+width+'%" src="'+src+'">':''
  if(tab==='Kamera')el.innerHTML=image(d.image)+row('0,5 / 1 / 2 mm · px',[.5,1,2].map(v=>fmt(v/mm)).join(' / '))+row('Nominal en kapsamı',fmt(Math.min(100,w/q.width*100))+' %')+row('Hareket bulanıklığı',fmt(Math.abs(s.v)*q.exposure/1000/mm,2)+' px')+row('Netlik · Laplace varyansı',fmt(r?.focus))
  if(tab==='Operatör')el.innerHTML=image(d.image,49)+image(r?.preview,49)+'<h2>'+id('decision').textContent+'</h2>'+id('scores').innerHTML
- if(tab==='Algoritmalar')el.innerHTML=image(r?.preview,75)+row('Original',m?.original||'—')+row('Shadow · öneri',m?.guard||'—')+row('Guard',m?.guard||'—')+row('Experimental · aday',r?.count??'—')+row('Seçili kutular · sınıfsız TP / FP / FN',r?[r.metrics.tp,r.metrics.fp,r.metrics.fn].join(' / '):'—')
- if(tab==='Kusur laboratuvarı')el.textContent=JSON.stringify({fiziksel:d.defects,görünür:d.truth},null,2)
+ if(tab==='Algoritmalar')el.innerHTML=image(r?.preview,65)+row('Original',m?.original||'—')+row('Shadow · öneri',m?.guard||'—')+row('Guard',m?.guard||'—')+row('Experimental · aday',r?.count??'—')+row('Üretim · tekil tespit / ROI / toplam (delik ve boya)',d.tracking?[d.tracking.detected,d.tracking.observed,d.tracking.physical].join(' / '):'—')+row('Seçili kutular · sınıfsız TP / FP / FN',r?[r.metrics.tp,r.metrics.fp,r.metrics.fn].join(' / '):'—')
+ if(tab==='Kusur laboratuvarı')el.textContent=JSON.stringify({fiziksel:d.defects,görünür:d.truth,izleme:d.tracking},null,2)
  if(tab==='Performans')el.textContent=JSON.stringify({FPS:fps,ONNX_ms:m?.onnxMs,deneysel_ms:r?.ms,WebGL2:!!scene,WebGPU:!!navigator.gpu,donanım:meta.hardware,durum:s},null,2)
  el.style.whiteSpace=['Performans','Kusur laboratuvarı'].includes(tab)?'pre-wrap':'normal'
 }
@@ -164,5 +164,6 @@ async function tick(){
  setTimeout(tick,replay?100:Math.max(5,1000/p.fps-performance.now()+now))
 }
 tick()
+
 
 

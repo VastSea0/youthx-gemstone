@@ -192,8 +192,8 @@ export function rig(container,onAdd,onDrag){
     cone.visible=showCone;root.add(cone)
     surfaceKey=inkKey='';style()
   }
-  const longitudinal=()=>1+.09*(p.tension-1)
-  const transverse=()=>1-.035*(p.tension-1)
+  const longitudinal=()=>1+(p.warp??.09)*(p.tension-1)
+  const transverse=()=>1-(p.weft??.035)*(p.tension-1)
   function paint(defects){
     mask.fillStyle='#fff';mask.fillRect(0,0,2048,1024)
     ink.clearRect(0,0,2048,1024)
@@ -244,9 +244,9 @@ export function rig(container,onAdd,onDrag){
       lights[i].intensity=8200*p.light*(i?(p.ledRight??1):(p.ledLeft??1))
     })
     led.emissiveIntensity=p.light
-    const k=[s.x,s.lateral,s.r1,s.r2,s.sag,p.tension].join()
+    const k=[s.x,s.lateral,s.r1,s.r2,s.sag,p.tension,p.warp,p.weft].join()
     if(surfaceKey!==k){surfaceKey=k;deform()}
-    const k2=JSON.stringify([defects.length?s.x:0,p.tension,defects])
+    const k2=JSON.stringify([defects.length?s.x:0,p.tension,p.warp,p.weft,defects])
     if(inkKey!==k2){inkKey=k2;paint(defects)}
     dirty=true
   }
@@ -341,4 +341,5 @@ export function rig(container,onAdd,onDrag){
   })
   return {update,view,resize}
 }
+
 
