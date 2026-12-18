@@ -4,6 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 import campaign
 from investigate import changes
+from auto_scan import scenarios, stress_scenarios
 
 
 def sample_stats():
@@ -46,6 +47,30 @@ class SeriesTests(TestCase):
                 "Üç ardışık tur",
                 next(Path(tmp).glob("*/README.md")).read_text(encoding="utf8"),
             )
+
+    def test_stress_profile_is_paired_and_independent(self):
+        original = list(scenarios(8001, 5))
+        stressed = list(stress_scenarios(8001, 5))
+        self.assertEqual(stressed, list(stress_scenarios(8001, 5)))
+        for row in stressed:
+            self.assertEqual(row["p"], stressed[0]["p"])
+            self.assertEqual(row["v"], stressed[0]["v"])
+        self.assertIn("softness", stressed[2]["defects"][0])
+        self.assertNotIn("softness", original[2]["defects"][0])
+        self.assertEqual(original, list(scenarios(8001, 5)))
+
+    def test_standard_and_stress_outputs_do_not_mix(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(campaign, "STORE", Path(tmp)),
+            patch.object(campaign, "run", return_value=sample_stats()) as run,
+            patch.object(campaign, "investigate", return_value={}) as probe,
+        ):
+            campaign.campaign(2, 1, 1)
+            campaign.campaign(2, 1, 1, stress=True)
+            self.assertEqual(run.call_count, 2)
+            self.assertIn("stress", probe.call_args.args[0].name)
+            self.assertEqual(len(list(Path(tmp).glob("series-*"))), 2)
 
     def test_probes_change_one_factor(self):
         base = dict(

@@ -5,7 +5,8 @@ import cv2 as cv
 import numpy as np
 from evaluation import match
 from optics import _surface, geometry, render
-from surface_scan import scan
+from surface_scan import scan, fabric_mask
+from auto_scan import stress_scenarios, evaluate
 from server import Lab
 
 
@@ -104,6 +105,41 @@ class SurfaceTests(unittest.TestCase):
             r, m = scan(im, geometry(p)[2])
             self.assertGreater(r["fraction"], 0.99)
             self.assertFalse(r["items"])
+
+    def test_hard_gap_is_not_a_shadow(self):
+        gray = np.full((720, 1280), 200, np.uint8)
+        gray[:, 590:690] = 80
+        mask = fabric_mask(gray)
+        self.assertFalse(mask[:, 595:685].any())
+        self.assertTrue(mask[:, :500].all())
+
+    def test_shadow_does_not_hide_defects(self):
+        for index in (8, 16):
+            for c in list(stress_scenarios(240001, index))[1:3]:
+                with self.subTest(i=index, kind=c["kind"]):
+                    r = evaluate(c)
+                    self.assertEqual(r["miss"], 0)
+                    self.assertEqual(r["leak"], 0)
+                    self.assertLess(r["lost"] / r["pixels"], 0.005)
+
+    def test_oblique_bright_plate(self):
+        for seed, index in [(240001, 11), (240008, 2), (80111, 14)]:
+            case = next(stress_scenarios(seed, index))
+            r = evaluate(case)
+            self.assertEqual(r["leak"], 0)
+            self.assertTrue(r["correct"])
+
+    def test_dead_pixel_jpeg_ringing(self):
+        r = evaluate(next(stress_scenarios(240008, 10)))
+        self.assertFalse(r["items"])
+        self.assertTrue(r["correct"])
+
+    def test_asymmetric_subpixel_spot(self):
+        from bench import sample
+
+        case = sample(60, 731, "spot-hd")
+        self.assertEqual(case["size"], 0.1)
+        self.assertTrue(evaluate(case)["correct"])
 
     def test_neutral(self):
         im = np.full((360, 640, 3), 170, np.uint8)

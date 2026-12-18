@@ -10,7 +10,15 @@ Bu laboratuvarın amacı, fiziksel prototipe erişim yokken gerçek karar yazıl
 
 ## Otomatik test günlüğü
 
-18 Aralık 2026 · Devam noktası. Bu cihazda Codex her beş saatte bir yeni tur planlar. Uygulamanın ve bilgisayarın çalışması, erişim ve kullanılabilir kota gerekir. Zamanlama kota yenilenmesini ölçmez. Kod değişiklikleri, önemli bulgular ve sonraki adım bu bölümde tutulur.
+**18 Aralık 2026 · Standart deneylerin durma ölçütleri sağlandı.** Tarama sürümü `55aea95be60d`. Üç ardışık turun aynı tohumlarla tekrarı da geçti. Otomatik geliştirme döngüsü bu noktada sona erdi. Aşağıdaki komutlarla testler yeniden çalıştırılabilir. Sonraki çalışma için zor koşul profilini ve fiziksel kamera doğrulamasını kullanın.
+
+| Standart tohum | Delik | Siyah boya | Nokta | Temiz | Kumaş kapsamı |
+|---|---:|---:|---:|---:|---:|
+| 2201806 | 32/32 | 31/32 | 32/32 | 32/32 | %99,71 |
+| 2201807 | 31/32 | 32/32 | 32/32 | 32/32 | %99,70 |
+| 2201808 | 31/32 | 32/32 | 31/32 | 32/32 | %99,71 |
+
+384 sentetik karede iki delik boya sayıldı, bir boya belirsiz kaldı ve bir nokta kaçtı. Hiçbir siyah boya delik sayılmadı. Ek kutu ve maskeye giren zemin pikseli sıfırdı. 65 otomatik test geçti. Önceki 42 ve 731 serilerinde 1080p nokta eşleşmeleri 94/100 ve 93/100, 960 px genişlikte 42 serisi 81/100 oldu. İlk gürültü filtresi 731 serisinin 61. karesindeki 0,1 mm izi de elemişti. İkinci komşu piksel için tepe kararmasının üçte biri kullanılarak bu iz geri kazanıldı. Görünür delik sonuçları 43/50 ve 42/50, boya sonuçları iki seride de 50/50 kaldı. Daha zor optik koşullarda aynı doğruluk elde edilemedi. [Zor profil sonuçları](#gölge-zemin-ve-sıkıştırma--18-aralık-2026) ve sınırlar aşağıda yer alıyor.
 
 ```powershell
 Set-Location simulation
@@ -101,7 +109,32 @@ Yukarıdaki klasör yerel örnektir. Yeni kodla özet değişir. 42 ve 731 ara s
 
 İlk iki satırda bazı sahneler ortak olduğu için bunları toplamayın. Son satırda bir boya hâlâ delik, bir delik boya sayıldı. İki boya ve yedi delik belirsiz kaldı. Tek RGB görüntüyle her durumda kesin ayrım yapılamıyor. Hareketin büyük ölçüde dikey olduğu varsayıldı.
 
-**Güncel devam noktası.** 58 otomatik test geçti. İlk deney dizisi kaynak kod değişince durdu. Yeni dizinin cihazdaki günlüğü `runs/auto/series-2201806-f16fada49dc1/README.md`, tarama sürümü `faeacbd7f38c`. Başlangıç komutu `.venv\Scripts\python.exe -X utf8 campaign.py --start 2201806 --minutes 250 --rounds 240`. Çalışan diziye ikinci kopya başlatmayın. Son tur günlüklerinden yeni tek kare hatalarını seçin. Özellikle hızlı kumaşta sert kenarlı siyah boyanın delik sayılmasını, hareket açısını ve odak kaymasını sınayın. Panel deneyi ayrı izlenmeli. Yeni kod eklendiğinde önceki dizi güvenli biçimde durur, güncel kodla yeni bir dizi başlatın.
+**Yüksek hız turunun kaydı.** 58 otomatik test geçti. İlk deney dizisi kaynak kod değişince durdu. Yeni dizinin cihazdaki günlüğü `runs/auto/series-2201806-f16fada49dc1/README.md`, tarama sürümü `faeacbd7f38c`. Başlangıç komutu `.venv\Scripts\python.exe -X utf8 campaign.py --start 2201806 --minutes 250 --rounds 240`. Çalışan diziye ikinci kopya başlatmayın. Son tur günlüklerinden yeni tek kare hatalarını seçin. Özellikle hızlı kumaşta sert kenarlı siyah boyanın delik sayılmasını, hareket açısını ve odak kaymasını sınayın. Panel deneyi ayrı izlenmeli. Yeni kod eklendiğinde önceki dizi güvenli biçimde durur, güncel kodla yeni bir dizi başlatın.
+
+### Gölge, zemin ve sıkıştırma · 18 Aralık 2026
+
+Yarım kalan 240008 taraması 13. gruptan devam etti ve sekiz turluk ilk zor koşul dizisi tamamlandı. `--stress` profili hız, odak kayması, gamma, kamera dönüşü, ölü piksel, zemin tonu, boya kenarı, gürültü ve JPEG sıkıştırmasını birlikte değiştirir. Standart dizinin eşiklerine ve sahnelerine dokunulmadı. İki profil farklı klasörlere kaydedilir.
+
+Gölge kadrajı baştan sona kestiğinde tek parça kumaş iki bölgeye ayrılıyor, içerideki kusurlar maskenin dışında kalıyordu. En az 1280 piksel genişlikte artık iki tarafı da kumaş olan dar ve kademeli gölge geçişlerini kontrol ediyoruz. Sert kenarlı boşlukları dışarıda tutuyoruz. Bu işlem tek ve kesintisiz bir kumaş şeridi varsayar. Büyük ve keskin gölgelerde eksik tarama hâlâ mümkün. Yüksek çözünürlükte dış sınır payı iki piksele çıkarıldı. 240008/010 karesinde JPEG, ölü pikselin komşularını da koyulaştırıyordu. Küçük iz için bitişik iki pikselin benzer düzeyde kararması aranıyor.
+
+| Zor profil | Delik | Siyah boya | Nokta | Temiz | Ek kutu | Zemin pikseli | Kumaş kapsamı |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 240001 önce | 26/32 | 30/32 | 26/32 | 32/32 | 0 | 1.312 | %98,65 |
+| 240001 sonra | 27/32 | 30/32 | 27/32 | 32/32 | 0 | 0 | %99,73 |
+| 240008 önce | 31/32 | 32/32 | 28/32 | 31/32 | 2 | 520 | %99,85 |
+| 240008 sonra | 31/32 | 32/32 | 28/32 | 32/32 | 0 | 0 | %99,74 |
+| 823551 yeni kontrol | 24/32 | 29/32 | 26/32 | 32/32 | 0 | 0 | %99,73 |
+
+Zemin sayısı tüm karelerin maskesinde yanlışlıkla içeri alınan piksellerin toplamıdır. 36 karelik ayrı kenar testinde 72/72 nokta bulundu, ek kutu ve zemin pikseli sıfır kaldı. Kenardaki güvenlik payı yüzünden kapsama %99,84'ten %99,67'ye indi. Yeni zor grupta yedi delik belirsiz kaldı ve biri boya sayıldı. Gerçek kamera üzerinde doğrulama yapılmadı.
+
+```powershell
+# simulation klasöründe
+.\.venv\Scripts\python.exe -X utf8 auto_scan.py --stress --seed 240001
+.\.venv\Scripts\python.exe -X utf8 auto_scan.py --stress --seed 240008
+.\.venv\Scripts\python.exe -X utf8 auto_scan.py --stress --seed 823551
+.\.venv\Scripts\python.exe -X utf8 investigate.py runs/auto/823551-32-stress55aea95be60d --limit 4
+.\.venv\Scripts\python.exe -X utf8 campaign.py --start 2201806 --rounds 3
+```
 
 ## Başlatma
 
@@ -175,7 +208,7 @@ Fiziksel sistem iki makaralı, manuel çekilen masaüstü prototiptir. Hedef tek
 
 **Kamera ve lens → Eni sığdır** düğmesi kumaş enini, yanal kaymayı, kamera dönüşünü ve odak uzaklığını kullanarak yükseklik ve netliği ayarlar. 150 mm kumaş için varsayılan yükseklik 150 mm, görüş yaklaşık 157 mm. Görüntünün sağ veya sol kenarında kumaş devam ediyorsa uyarı görünür. Yüksek hız, kare kaybı ve kayma nedeniyle rulonun tamamının tarandığı garanti edilemez. Gösterilen yüzde, görüntüdeki kumaş payıdır.
 
-[Tarayıcı](surface_scan.py) yalnızca kaynak piksellerini ve mm/px ölçeğini alır. Aydınlık kumaşın dış konturunu doldurur, iç delikleri korur ve zemine komşu bir piksellik şeridi dışlar. Yerel aydınlık düzeyine göre koyu bölgeleri kaynak çözünürlükte arar. Koyu çekirdekte kumaşın sıcak tonunun korunması boya, nötr çekirdek ve ölçülebilen kumaş tonu delik lehine kanıttır. Renk bilgisi yetersizse belirsiz iz verebilir. Levhaya açılan yırtıklar, koyu kumaşlar, parlak zemin, yoğun gölge ve değişen beyaz dengesi yanıltabilir. Bir iz bulunursa veya kumaş seçilemezse otomatik fren açık motor modunda duruş istenir.
+[Tarayıcı](surface_scan.py) yalnızca kaynak piksellerini ve mm/px ölçeğini alır. Aydınlık kumaşın dış konturunu doldurur, iç delikleri korur ve zemine komşu bir piksellik şeridi, 1280 piksel ve üzeri genişlikte ise iki piksellik şeridi dışlar. Yerel aydınlık düzeyine göre koyu bölgeleri kaynak çözünürlükte arar. Koyu çekirdekte kumaşın sıcak tonunun korunması boya, nötr çekirdek ve ölçülebilen kumaş tonu delik lehine kanıttır. Renk bilgisi yetersizse belirsiz iz verebilir. Levhaya açılan yırtıklar, koyu kumaşlar, parlak zemin, yoğun gölge ve değişen beyaz dengesi yanıltabilir. Bir iz bulunursa veya kumaş seçilemezse otomatik fren açık motor modunda duruş istenir.
 
 **Algoritmalar** sekmesinde izlerin ölçüsü, konumu ve karar gerekçesi bulunur. Küçük, koyu ve yuvarlak bölgeler 3,35 mm sınırına kadar ayrıca nokta adayı olarak sayılabilir. Bu nedenle küçük bir boya kutusu iki ölçümde de bulunabilir. ONNX skorları ve tekil üretim takibi sabit ROI karşılaştırmasına aittir. [Ölçümler ve sınırlar](FAILURE_ANALYSIS.md#tam-yüzey-karşılaştırması) bölümünde eski ve yeni sonuçlar yer alır.
 

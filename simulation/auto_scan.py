@@ -64,6 +64,29 @@ def scenarios(seed, i):
         yield dict(p=p, defects=marks, seed=key, v=v, kind=kind)
 
 
+def stress_scenarios(seed, i):
+    """Expand the optical envelope without changing the regular benchmark."""
+    rng = random.Random(seed * 1000 + i + 8450123)
+    speed = rng.choice([20, 60, 100, 140, 180])
+    offset = rng.choice([-8, -4, 0, 0, 5, 10])
+    softness = rng.choice([0.08, 0.15, 0.25, 0.4])
+    config = dict(
+        angle=rng.uniform(-9, 9),
+        substrate=rng.choice([10, 18, 40, 65, 80]),
+        noise=rng.uniform(0.7, 2.5),
+        jpeg=rng.choice([80, 90, 95, 100]),
+        gamma=rng.choice([0.9, 1, 1.1]),
+        dead=bool(i % 5 == 0),
+    )
+    for case in scenarios(seed, i):
+        p = case["p"]
+        case["p"] = dict(p, **config, focus=p["height"] + offset)
+        case["v"] = speed
+        if case["kind"] == "paint":
+            case["defects"][0]["softness"] = softness
+        yield case
+
+
 def evaluate(case):
     p = case["p"]
     im, truth = render(p, case["defects"], 0, 0, case["v"], 0, case["seed"])
@@ -160,9 +183,11 @@ def scan_version():
     ).hexdigest()[:12]
 
 
-def run(seed=None, groups=GROUPS, store=STORE, *, panel=False):
+def run(seed=None, groups=GROUPS, store=STORE, *, panel=False, stress=False):
     store.mkdir(exist_ok=True, parents=True)
     digest = scan_version()
+    if stress:
+        digest = "stress" + digest
     if panel:
         digest = "panel" + digest
     if seed is None:
@@ -175,17 +200,18 @@ def run(seed=None, groups=GROUPS, store=STORE, *, panel=False):
     folder = store / f"{seed}-{groups}-{digest}"
     folder.mkdir(exist_ok=True)
     print(folder, flush=True)
+    generator = stress_scenarios if stress else scenarios
     rows = []
     for i in range(groups):
         file = folder / f"{i:03}.json"
         if not file.exists():
-            batch = [evaluate(dict(c, panel=panel)) for c in scenarios(seed, i)]
+            batch = [evaluate(dict(c, panel=panel)) for c in generator(seed, i)]
             save(file, json.dumps(batch, ensure_ascii=False, indent=2))
         rows.extend(json.loads(file.read_text(encoding="utf8")))
         stats = summarize(rows)
         save(
             folder / "README.md",
-            f"# Tarama {seed} · {i + 1}/{groups} grup\n\nKod özeti {digest}. Sürdürmek için simulation klasöründe `.venv\\Scripts\\python.exe auto_scan.py --seed {seed} --groups {groups}{' --panel' if panel else ''}` çalıştırın.\n\n```json\n"
+            f"# Tarama {seed} · {i + 1}/{groups} grup\n\nKod özeti {digest}. Sürdürmek için simulation klasöründe `.venv\\Scripts\\python.exe auto_scan.py --seed {seed} --groups {groups}{' --panel' if panel else ''}{' --stress' if stress else ''}` çalıştırın.\n\n```json\n"
             + json.dumps(stats, ensure_ascii=False, indent=2)
             + "\n```\n",
         )
@@ -201,6 +227,7 @@ if __name__ == "__main__":
         "--groups", type=int, choices=range(1, 501), metavar="1..500", default=GROUPS
     )
     parser.add_argument("--panel", action="store_true")
+    parser.add_argument("--stress", action="store_true")
     args = parser.parse_args()
     cv.setNumThreads(4)
-    run(args.seed, args.groups, panel=args.panel)
+    run(args.seed, args.groups, panel=args.panel, stress=args.stress)

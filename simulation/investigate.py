@@ -19,6 +19,10 @@ def changes(case):
     ]:
         if case["p"].get(name) != value:
             yield f"{name}={value}", dict(case, p=dict(case["p"], **{name: value}))
+    if case["p"].get("gamma", 1) != 1:
+        yield "gamma=1", dict(case, p=dict(case["p"], gamma=1))
+    if case["p"].get("dead"):
+        yield "dead=0", dict(case, p=dict(case["p"], dead=False))
     if case["v"]:
         yield "v=0", dict(case, v=0)
     if case["kind"] in ("hole", "paint"):

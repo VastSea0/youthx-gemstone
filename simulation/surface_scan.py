@@ -43,11 +43,51 @@ def fabric_mask(gray):
     if bright < 48 or (bright < 125 and not has_weave(gray)):
         return mask
     smooth = cv.GaussianBlur(gray, (5, 5), 0)
-    light = cv.threshold(smooth, max(38, bright * 0.49), 255, cv.THRESH_BINARY)[1]
+    # A brighter support lifts edge pixels toward the background cutoff.
+    sides = gray[::8, [0, -1]]
+    plate = np.percentile(sides, 25)
+    cutoff = 0.56 if w >= 1280 and 0.28 * bright < plate < 0.65 * bright else 0.49
+    light = cv.threshold(smooth, max(38, bright * cutoff), 255, cv.THRESH_BINARY)[1]
     contours, _ = cv.findContours(light, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
     for c in contours:
         if cv.contourArea(c) >= 0.045 * w * h:
             cv.drawContours(mask, [c], 0, 255, -1)
+    # A shadow can join opposite frame edges. Restore enclosed dark
+    # spans between the two sides of a single continuous textile web.
+    sample = mask[::8, ::4]
+    if w >= 1280 and np.any(
+        np.count_nonzero(sample[:, 1:] > sample[:, :-1], axis=1) + (sample[:, 0] > 0)
+        > 1
+    ):
+        left = np.argmax(mask, axis=1)
+        right = w - np.argmax(mask[:, ::-1], axis=1)
+        spans = right - left
+        holes = spans - np.count_nonzero(mask, axis=1)
+        # Preserve genuine gaps in the web. Bridge only a shallow trough,
+        # never a dark region with an abrupt step to the support.
+        rows = np.flatnonzero((holes > 0) & (holes < 0.28 * spans))
+        if rows.size:
+            stripe = rows[:: max(1, len(rows) // 24)]
+            limits = np.arange(0, w, 4)
+            middle = (limits[None, :] >= left[stripe, None]) & (
+                limits[None, :] < right[stripe, None]
+            )
+            trough = smooth[stripe, ::4][middle & (mask[stripe, ::4] == 0)]
+            # Reject a hard cut through the web even if the plate is lit.
+            profile = smooth[stripe].astype(np.int16)
+            transitions = np.abs(np.diff(profile, axis=1))
+            left_edge = left[stripe, None] + 4
+            right_edge = right[stripe, None] - 4
+            indices = np.arange(w - 1)
+            inside = (indices >= left_edge) & (indices < right_edge)
+            rapid = np.any((transitions > 0.12 * bright) & inside, axis=1)
+            if (
+                trough.size
+                and np.median(trough) > max(36, 0.34 * bright)
+                and rapid.mean() < 0.5
+            ):
+                for y in rows:
+                    mask[y, left[y] : right[y]] = 255
     return mask
 
 
@@ -222,7 +262,11 @@ def compact_dip(gray, x, y, w, h):
         return False
     level = float(np.median(samples))
     sigma = 1.4826 * np.median(np.abs(samples - level))
-    low = inner < level - max(0.235 * level, 3.6 * sigma, 18)
+    # JPEG ringing around one dead pixel can produce weak neighbours.
+    # Require a second sample with comparable attenuation.
+    low = inner < level - max(
+        0.235 * level, 3.6 * sigma, 18, (level - float(inner.min())) / 3
+    )
     return bool(np.any(low[1:] & low[:-1]) or np.any(low[:, 1:] & low[:, :-1]))
 
 
@@ -279,9 +323,12 @@ def scan(im, mm):
     gray = cv.cvtColor(im, cv.COLOR_BGR2GRAY)
     h, w = gray.shape
     fabric = fabric_mask(gray)
-    # A box is accepted only if its full one-pixel neighbourhood is
+    # A box is accepted only if its full boundary neighbourhood is
     # textile. Use this effective mask for display and coverage too.
-    interior = cv.erode(fabric, np.ones((3, 3), np.uint8))
+    # At high resolution reserve one additional boundary pixel for the
+    # optical transition between the cloth and the support.
+    side = 5 if w >= 1280 else 3
+    interior = cv.erode(fabric, np.ones((side, side), np.uint8))
     area = cv.countNonZero(interior)
     mean = cv.mean(im[::8, ::8], mask=fabric[::8, ::8])[:3]
     # Check for a warm fabric reference even if highlights clip.

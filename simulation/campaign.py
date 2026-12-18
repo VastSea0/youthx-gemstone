@@ -80,9 +80,10 @@ def journal(path, history, status):
     save(path / "README.md", "\n".join(lines) + "\n")
 
 
-def campaign(start, minutes, rounds):
+def campaign(start, minutes, rounds, stress=False):
     version = source_id()
-    path = STORE / f"series-{start}-{version}"
+    profile = "stress" if stress else ""
+    path = STORE / f"series-{start}-{profile}{version}"
     path.mkdir(parents=True, exist_ok=True)
     print(path, flush=True)
     deadline = time.monotonic() + minutes * 60
@@ -102,11 +103,11 @@ def campaign(start, minutes, rounds):
             row = json.loads(entry.read_text(encoding="utf8"))
         else:
             journal(path, history, f"Çalışıyor · tohum {seed}")
-            stats = run(seed=seed, groups=GROUPS)
+            stats = run(seed=seed, groups=GROUPS, stress=stress)
             if source_id() != version:
                 reason = "Kod değişti. Son tur karşılaştırmaya alınmadı."
                 break
-            folder = STORE / f"{seed}-{GROUPS}-{scan_version()}"
+            folder = STORE / f"{seed}-{GROUPS}-{profile}{scan_version()}"
             restored = investigate(folder, limit=3)
             row = dict(
                 seed=seed, folder=folder.name, stats=stats, restored=dict(restored)
@@ -126,8 +127,9 @@ if __name__ == "__main__":
     parser.add_argument("--start", type=int, default=int(time.time()))
     parser.add_argument("--minutes", type=int, default=30)
     parser.add_argument("--rounds", type=int, default=10)
+    parser.add_argument("--stress", action="store_true")
     args = parser.parse_args()
     if min(args.start, args.minutes, args.rounds) < 1:
         parser.error("Pozitif değer gerekli")
     cv.setNumThreads(2)
-    campaign(args.start, args.minutes, args.rounds)
+    campaign(args.start, args.minutes, args.rounds, args.stress)
