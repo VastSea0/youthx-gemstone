@@ -1,8 +1,8 @@
 # YouthX · Gemstone O1 kumaş kontrolü
 
-17 Aralık 2026 tarihinde devredilen sürüm **Color v2**. MacBook'un dahili kamerası USB-C üzerindeki SSH bağlantısıyla ham kare gönderir. Gemstone O1 üzerinde çalışan Python/GTK uygulaması algıladığı tüm kusurları **HATA** olarak gösterir. Delik ve boya modeliyle birlikte, doğrulanmış kumaşta genel kusur kontrolü de çalışır. Yabancı nesnede yeniden bakılmasını ister. Uyarılar görseldir. Bu mod motoru yönetmez.
+Canlı denetim sürümü **Color v2**. MacBook'un dahili kamerası USB-C üzerindeki SSH bağlantısıyla ham kare gönderir. Gemstone O1 üzerinde çalışan Python/GTK uygulaması algıladığı tüm kusurları **HATA** olarak gösterir. Delik ve boya modeliyle birlikte, doğrulanmış kumaşta genel kusur kontrolü de çalışır. Yabancı nesnede yeniden bakılmasını ister. Uyarılar görseldir. Bu mod motoru yönetmez.
 
-## İlk 5 dakika
+## Hızlı başlangıç
 
 Bu özel depo üzerinde çalışın. İçerideki `youthx-gemstone/` ve `youthx-saha-veri/` normal dizinlerdir. Başka Git deposu veya alt modül çekmeniz gerekmez. GitHub hesabınızın bu özel depoya erişimi olmalı.
 
@@ -52,10 +52,17 @@ PYTHONPATH="$team/runs/deneme-v2/runs/arm64-python" python3 tools/prepare.py --s
 make -C "$team" build/mac_nv12.so
 ```
 
-`--install` çalışan model ile eşiklerini `runs/dual/` altına, denetim alanını `runs/operator-roi.json` yoluna kurar. Farklı dosyaların üzerine yazmaz. Canlı uygulama karttaki kaynak kodunu çalıştırır. Mac'te dosya değiştirmek kartı güncellemez. Güncellemeden önce kartın mevcut kodunu, modellerini ve kalibrasyonunu yedekleyin. `runs/inspection-photos` yerel yüzey referansları bu depoya dahil değildir. Temiz kartta hedef kumaşı ve boş düzeneği yeniden kalibre edin. Referanslar yokken yüzey ayrımına güvenmeyin.
+`--install` çalışan model ile eşiklerini `runs/dual/` altına, denetim alanını `runs/operator-roi.json` yoluna ve genel kusur modelini `runs/stop-v2/edge.npz` yoluna kurar. Farklı dosyaların üzerine yazmaz. Canlı uygulama karttaki kaynak kodunu çalıştırır. Mac'te dosya değiştirmek kartı güncellemez. Güncellemeden önce kartın mevcut kodunu, modellerini ve kalibrasyonunu yedekleyin. `runs/inspection-photos` yerel yüzey referansları bu depoya dahil değildir. Temiz kartta hedef kumaşı ve boş düzeneği yeniden kalibre edin. Referanslar yokken yüzey ayrımına güvenmeyin.
+
+IMX477 ile yalnız bu depodaki model dosyalarını kullanarak yerel GTK denetimini açmak için takım dizininde `./scripts/denetim.sh --pair` çalıştırın. Kartın mevcut kurulumunda tam model paketi varsa `./scripts/denetim.sh` da aynı **HATA** etiketini gösterir.
+
+## Yarışma değerlendirmesi
+
+`cd youthx-gemstone/takimlar/youthx && ./degerlendir.sh` ile depodaki sentetik veri değerlendirilir. Yerel testte 48 örnekte F1 0,8293 ölçüldü. Gerçek jüri verisi için Gemstone referans ortamı ve TIDL model çıktıları gerekir. Bu devirde gerçek jüri çalıştırması yapılmadı.
 
 ## Nereden devam edilmeli?
 
+- Siyah leke denemeleri `codex/color-v2-review`, Windows simülasyonu `codex/youthx-digital-twin` dallarında bulunur. Bu dallar yeni deneylere ayrılmıştır. Canlı kart için `main` dalındaki doğrulanmış sürümü kullanın.
 - [Model ve karar kodu](youthx-gemstone/takimlar/youthx/src/youthx/pair.py) ve [GTK ekranı](youthx-gemstone/takimlar/youthx/src/youthx/live_panel.py) en son değişen bölümler. [Model raporu](youthx-gemstone/takimlar/youthx/training/PAIR.md) etiketi ve yöntemi açıklar.
 - **Öncelik** gerçek siyah nesne, gölge, koyu boya ve deliğin karışmasını sınamak. Açık renkli kumaşı sabit ışıkta düz tutun. Önce temiz kumaşı, sonra mavi çizgi, siyah sprey, gerçek delik, gölge ve kumaş üzerindeki siyah nesneyi ayrı ayrı en az 5 saniye gösterin. Aynı anda iki kusur bulunan yeni numuneleri de deneyin. Beklenen kararları, hatalı uyarıları ve gecikmeyi not edin.
 - [Ölçüm raporunda](artifacts/color-v2/comparison.json) 45 mavi izli fotoğrafta 43 boya, 46 delikli fotoğrafta 43 delik tespit edildi. 15 yuvarlak boya örneğinde yanlış delik sayısı sıfırdı. Gerçek yabancı nesneler ve gölgeler için başarı oranı henüz bilinmiyor. Bu denemelerde nesne ve gölge örnekleri yapaydı. Eğitimde kullanılan kumaşlar testtekilere benzeyebilir.

@@ -34,6 +34,7 @@ def install():
         "dual/pair.json": "color-v2/pair.json",
         "dual/pair-int8.onnx": "color-v2/pair-int8.onnx",
         "operator-roi.json": "operator-roi.json",
+        "stop-v2/edge.npz": "stop-v2/edge.npz",
     }
     todo = []
     for target, source in mapping.items():
