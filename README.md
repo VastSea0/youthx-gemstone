@@ -1,6 +1,6 @@
 # YouthX · Gemstone O1 kumaş kontrolü
 
-17 Aralık 2026 tarihinde devredilen sürüm **Color v2**. MacBook'un dahili kamerası USB-C üzerindeki SSH bağlantısıyla ham kare gönderir. Gemstone O1 üzerinde çalışan Python/GTK uygulaması **Delik** ve **Boya** kararlarını verir. Aynı kutuya düşen belirsiz iz veya yabancı nesnede yeniden bakılmasını ister. **DURDUR** görsel bir uyarıdır. Bu mod motoru yönetmez.
+17 Aralık 2026 tarihinde devredilen sürüm **Color v2**. MacBook'un dahili kamerası USB-C üzerindeki SSH bağlantısıyla ham kare gönderir. Gemstone O1 üzerinde çalışan Python/GTK uygulaması algıladığı tüm kusurları **HATA** olarak gösterir. Delik ve boya modeliyle birlikte, doğrulanmış kumaşta genel kusur kontrolü de çalışır. Yabancı nesnede yeniden bakılmasını ister. Uyarılar görseldir. Bu mod motoru yönetmez.
 
 ## İlk 5 dakika
 

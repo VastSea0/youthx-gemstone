@@ -61,8 +61,9 @@ def hints(area,uncertain=False):
 
 
 class View:
-    def __init__(self,root,roi,title,tone):
+    def __init__(self,root,roi,title,tone,*,generic=False):
         self.roi = roi
+        self.generic = generic
         self.key = self.image = None
         self.boxes = ()
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=9)
@@ -99,7 +100,7 @@ class View:
                 self.boxes = hints(area,frame.surface!="fabric")
             for hit in hits:
                 b = hit.region
-                self.boxes.append((b.left-x,b.top-y,b.right-x,b.bottom-y,caption(hit)))
+                self.boxes.append((b.left-x,b.top-y,b.right-x,b.bottom-y,"HATA" if self.generic else caption(hit)))
         self.canvas.queue_draw()
 
     def draw(self,widget,cr):
@@ -171,7 +172,8 @@ class LivePanel:
         root.pack_start(header,False,False,0)
         row = Gtk.Box(spacing=14,homogeneous=True)
         self.live = View(row,station.roi,"●   CANLI","green")
-        self.result = View(row,station.roi,"MODEL SONUCU","orange")
+        self.result = View(row,station.roi,"MODEL SONUCU","orange",
+                           generic=getattr(args, "generic_defects", False))
         root.pack_start(row,True,True,0)
         bar = Gtk.Box(spacing=10)
         source = "MacBook USB-C" if args.mac_camera else "IMX477"
@@ -224,13 +226,14 @@ class LivePanel:
         self.next_tick = now+.12
         self.last_status = status
         if status=="stop":
-            msg,tone = "DURDUR  ·  "+s["reason"],"red"
+            defect_stop = s["evidence"] is not None and s["evidence"].alarm
+            msg,tone = ("HATA" if self.result.generic and defect_stop else "DURDUR  ·  "+s["reason"]),"red"
         elif not frame:
             msg,tone = s["fault"] or "Kamera bekleniyor","orange"
         elif frame.surface!="fabric":
             msg,tone = "Kumaş doğrulanmadı  ·  Önizleme","orange"
         elif frame.alarm:
-            msg,tone = "Kusur adayı  ·  Kontrol et","red"
+            msg,tone = ("HATA" if self.result.generic else "Kusur adayı  ·  Kontrol et"),"red"
         else:
             msg,tone = ("Denetimde" if status=="run" else "Temiz kare"),"green"
         change(self.status,msg)
@@ -267,7 +270,7 @@ class LivePanel:
         elif review and not review.done and not result.hits:
             detail = "Duruş karesi ayrıntılı inceleniyor…"
         elif result.hits:
-            detail = f"{len(result.hits)} kutu  ·  % model güven puanı"
+            detail = "HATA" if self.result.generic else f"{len(result.hits)} kutu  ·  % model güven puanı"
         elif result.text.startswith(("Model hatası","İnceleme başarısız")):
             detail = "İnceleme başarısız"
         else:
@@ -302,9 +305,10 @@ class PairPanel:
         self.exit_code = 0
         self.started = self.report = time.monotonic()
         self.held = self.shown = None
-        self.preview = PairDetector(args.models/"dual",station,closing)
+        self.generic = getattr(args, "generic_defects", False)
+        self.preview = PairDetector(args.models/"dual",station,closing,generic=self.generic)
         self.inference = Thread(target=self.preview.run,name="Delik-Boya",daemon=True)
-        self.window = Gtk.Window(title="YouthX · Delik ve boya")
+        self.window = Gtk.Window(title="YouthX · Kumaş denetimi" if self.generic else "YouthX · Delik ve boya")
         self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.get_style_context().add_class("live")
         self.window.set_border_width(18)
@@ -329,11 +333,11 @@ class PairPanel:
         root.pack_start(header,False,False,0)
         row=Gtk.Box(spacing=14,homogeneous=True)
         self.live=View(row,station.roi,"●   CANLI","green")
-        self.result=View(row,station.roi,"İNCELENEN KARE","orange")
+        self.result=View(row,station.roi,"İNCELENEN KARE","orange",generic=self.generic)
         root.pack_start(row,True,True,0)
         bar=Gtk.Box(spacing=14,homogeneous=True)
         self.labels=[]
-        for name in ("Delik","Boya"):
+        for name in (("Hata",) if self.generic else ("Delik","Boya")):
             item=label(name+"   —","verdict")
             item.set_xalign(.5)
             bar.pack_start(item,True,True,0)
@@ -380,25 +384,30 @@ class PairPanel:
             self.freeze.set_sensitive(ok)
             self.result.display(d.frame if d else None,d.hits if ok else ())
             if ok:
-                message="DURDUR" if any(d.flags) else "Delik ve boya görülmedi"
+                if self.generic:
+                    message = "HATA" if d.hits else "Hata bulunamadı"
+                else:
+                    message = "DURDUR" if any(d.flags) else "Delik ve boya görülmedi"
                 if d.frame.surface=="unknown":
                     message+="  ·  Yüzeyi kontrol et"
-                detail="Kutu yaklaşık konumu gösterir" if d.hits else "İki kusur türü kontrol edildi"
+                detail="Kutu yaklaşık konumu gösterir" if d.hits else ""
             else:
                 message=d.error if d else "İnceleniyor…" if frame else "Kamera bekleniyor"
                 detail="Kumaşı düz tutup kadrajı doldurun"
             change(self.status,message)
             change(self.result.detail,detail)
-            for i,(name,item) in enumerate(zip(("DELİK","BOYA"),self.labels)):
+            names = ("HATA",) if self.generic else ("DELİK","BOYA")
+            flags = (bool(d.hits),) if self.generic and ok else d.flags if ok else ()
+            for i,(name,item) in enumerate(zip(names,self.labels)):
                 style=item.get_style_context()
                 for tone in ("yes","no"):
                     if style.has_class(tone):
                         style.remove_class(tone)
                 verdict="—"
                 if ok:
-                    style.add_class("yes" if d.flags[i] else "no")
-                    verdict="VAR" if d.flags[i] else "YOK"
-                change(item,f"{name}    {verdict}")
+                    style.add_class("yes" if flags[i] else "no")
+                    verdict="VAR" if flags[i] else "YOK"
+                change(item, ("HATA" if ok and flags[0] else "") if self.generic else f"{name}    {verdict}")
         if now>=self.report:
             self.report=now+5
             print(f"Canlı #{frame.number if frame else 0} {s['fps']} FPS {self.status.get_text()}",flush=True)

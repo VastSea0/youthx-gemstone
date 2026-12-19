@@ -57,7 +57,7 @@ def ink_region(rgb,heat,roi,fallback):
                   x+min(w,int(cols.max())+4),y+min(h,int(rows.max())+4),0.)
 
 
-def classify(frame,logits,thresholds,roi):
+def classify(frame,logits,thresholds,roi,*,generic=False):
     if logits.shape == (14,14,2):
         return Decision(frame,*evidence(logits,thresholds,roi))
     if logits.shape != (14,14,4) or not np.isfinite(logits).all():
@@ -70,7 +70,7 @@ def classify(frame,logits,thresholds,roi):
     paint=1 if scores[1]>=scores[2] else 2
     pair=logits[:,:,[0,paint]]
     values,hits=evidence(pair,thresholds,roi)
-    if len(hits)==2:
+    if len(hits)==2 and not generic:
         # Two spatially separate defects may coexist. Don't give the same
         # patch two conflicting names when both classes fire.
         peaks=[np.unravel_index(c.argmax(),c.shape) for c in pair.transpose(2,0,1)]
@@ -118,9 +118,10 @@ def evidence(logits, thresholds, roi):
 
 
 class PairDetector:
-    def __init__(self,root,station,closing):
+    def __init__(self,root,station,closing,*,generic=False):
         import onnxruntime as ort
         self.station,self.closing = station,closing
+        self.generic = generic
         self.thresholds = np.array(json.loads((root/"pair.json").read_text())["thresholds"])
         if self.thresholds.shape!=(2,) or not ((self.thresholds>0)&(self.thresholds<1)).all():
             raise ValueError("Geçersiz eşikler")
@@ -139,7 +140,19 @@ class PairDetector:
         im = Image.fromarray(area).resize((196,196),Image.Resampling.BICUBIC)
         rgb = np.asarray(im,np.float32).transpose(2,0,1)[None]
         logits = self.net.run(None,{"rgb":rgb})[0]
-        return classify(frame,logits,self.thresholds,self.station.roi)
+        decision = classify(frame,logits,self.thresholds,self.station.roi,generic=self.generic)
+        if not self.generic or decision.error or decision.hits or frame.surface != "fabric":
+            return decision
+        # The colour model covers holes and paint. Include the general detector
+        # on verified fabric so oil and other detectable defects still count.
+        edge = self.station.edge
+        if edge is not None and edge.margin(frame.pixels) >= 0:
+            return replace(decision, hits=(Defect(Region(x,y,x+w,y+h,0.), "other"),))
+        hits, _ = self.station.references.inspect(area, self.station.sensitivity)
+        mapped = tuple(replace(hit, region=replace(hit.region,
+            left=hit.region.left+x, right=hit.region.right+x,
+            top=hit.region.top+y, bottom=hit.region.bottom+y)) for hit in hits)
+        return replace(decision, hits=mapped)
 
     def run(self):
         last = None

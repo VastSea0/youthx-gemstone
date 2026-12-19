@@ -26,4 +26,4 @@ if [[ -z "${demo:-}" ]]; then
     fi
 fi
 export PYTHONPATH="$team/src${PYTHONPATH:+:$PYTHONPATH}"
-exec python3 -m youthx.operator_gui "$@"
+exec python3 -m youthx.operator_gui --generic-defects "$@"

@@ -96,6 +96,7 @@ def update_text(label, value):
 class Panel:
     def __init__(self, args, station, worker, closing, *, window=None):
         self.args, self.station, self.worker, self.closing = args, station, worker, closing
+        self.generic = getattr(args, "generic_defects", False)
         self.auto_start = getattr(args,"auto_start",False)
         self.status = None
         self.last_draw = None
@@ -298,10 +299,10 @@ class Panel:
         pixels = evidence.pixels.copy()
         hits = review.hits if review and review.done else evidence.defects
         label = "Duruş" if self.status == "stop" else "İnceleme"
-        names = " · ".join(dict.fromkeys(hit.label for hit in hits))
+        names = " · ".join(dict.fromkeys("HATA" if self.generic else hit.label for hit in hits))
         self.caption.set_text(f"{label} #{evidence.number}  {names}")
         for hit in hits:
-            outline(pixels, hit.region, DEFECT_COLORS.get(hit.kind, MARK_COLOR))
+            outline(pixels, hit.region, MARK_COLOR if self.generic else DEFECT_COLORS.get(hit.kind, MARK_COLOR))
         self.thumbnail.set_from_pixbuf(self.pixbuf(pixels).scale_simple(
             224, 126, GdkPixbuf.InterpType.BILINEAR))
 
@@ -324,13 +325,13 @@ class Panel:
             outline(pixels, Region(x, y, x + width, y + height, 0), color)
         labels = []
         for item in (review.hits if review and review.done else frame.defects):
-            color = DEFECT_COLORS.get(item.kind, MARK_COLOR)
+            color = MARK_COLOR if self.generic else DEFECT_COLORS.get(item.kind, MARK_COLOR)
             outline(pixels, item.region, color)
             red, green, blue = color
-            escaped = GLib.markup_escape_text(item.label)
+            escaped = GLib.markup_escape_text("HATA" if self.generic else item.label)
             labels.append(f'<span foreground="#{red:02x}{green:02x}{blue:02x}">■</span> {escaped}')
         if not labels and frame.margin is not None:
-            labels.append("Edge · Kusur adayı" if frame.alarm else "Edge · Kusur algılanmadı")
+            labels.append(("HATA" if self.generic else "Edge · Kusur adayı") if frame.alarm else "Hata yok")
         markup = "    ".join(dict.fromkeys(labels))
         if markup != self.last_labels:
             self.last_labels = markup
@@ -374,7 +375,10 @@ class Panel:
             self.status = status
         self.review_button.set_sensitive(state["fresh"] and live.surface == "fabric"
                                          and status in ("ready","wait") and (not review or review.done))
-        if review:
+        if review and self.generic:
+            update_text(self.analysis, "HATA" if review.frame.alarm or review.hits else
+                        "Hata bulunamadı" if review.done else "İnceleniyor…")
+        elif review:
             update_text(self.analysis, f"Kare #{review.frame.number}  {review.text}")
         else:
             update_text(self.analysis, "DINOv2  ·  YOLO11s    Duruşta otomatik inceleme")
@@ -392,14 +396,14 @@ class Panel:
         update_text(self.frame_kind, ("DURUŞ KARESİ" if status=="stop" else "İNCELEME KARESİ") if showing_evidence else
                                  "CANLI GÖRÜNTÜ" if state["fresh"] else "TAZE KARE BEKLENİYOR")
         if state["reason"]:
-            detail = state["reason"]
+            detail = "HATA" if self.generic and state["evidence"] and state["evidence"].alarm else state["reason"]
         elif status in ("ready", "run"):
             detail = ("Hedef kumaş doğrulandı." if status == "ready" else
                       "Hedef kumaş taranıyor." if live.surface == "fabric" else "Yüzey tekrar doğrulanıyor.")
         elif live and live.surface == "setup":
             detail = "Önizlemede temiz kumaş ve kumaş dışı referansları kaydedin."
         elif live and live.alarm and state["fresh"]:
-            detail = "Kusur adayı görünüyor. Başlatmak için temiz kumaş kullanın."
+            detail = "HATA" if self.generic else "Kusur adayı görünüyor. Başlatmak için temiz kumaş kullanın."
         else:
             detail = state["fault"] or ("Kameranın altına temiz hedef kumaş yerleştirin." if state["fresh"]
                                         else "Taze kamera karesi bekleniyor.")
@@ -424,7 +428,7 @@ class Panel:
                 f"İşleme {state['fps']:.1f} FPS   {view}\n"
                 f"{latency:>7}    {state['clean_frames']}/{CLEAN_FRAMES} temiz kare")
         if self.station.edge:
-            edge = ("Kusur adayı" if live.alarm else "Temiz") if state["fresh"] and live.margin is not None else "Kumaş bekleniyor"
+            edge = (("HATA" if self.generic else "Kusur adayı") if live.alarm else "Temiz") if state["fresh"] and live.margin is not None else "Kumaş bekleniyor"
             update_text(self.model_status, "CANLI  ·  YouthX Edge  ·  " + edge)
             if time.monotonic() >= self.next_report:
                 self.next_report = now + 5
@@ -458,6 +462,7 @@ def main():
     parser.add_argument("--models", type=Path, default=TEAM / "runs")
     parser.add_argument("--auto-start", action="store_true", help="İlk üç temiz karede bir kez denetime geç")
     parser.add_argument("--legacy", action="store_true", help="Referans tabanlı eski mod")
+    parser.add_argument("--generic-defects", action="store_true", help="Tüm kusurları HATA olarak göster")
     parser.add_argument("--pair", action="store_true", help="Yalnız delik ve boya için görüntülü uyarı")
     parser.add_argument("--check-frames", type=int)
     parser.add_argument("--max-age", type=float, default=0.75)
@@ -492,6 +497,10 @@ def main():
             references = ReferenceModel(crop_references(load_photos(args.sample_dir), roi))
             edge = None
             if args.pair:
+                if args.generic_defects and (args.models/"stop-v2/edge.npz").is_file():
+                    sys.path.insert(0, str(TEAM / "training"))
+                    from edge_alarm import EdgeAlarm
+                    edge = EdgeAlarm(args.models/"stop-v2/edge.npz")
                 print(f"Delik ve boya | DINOv2-S INT8 | ROI {roi}",flush=True)
             elif not args.legacy and (args.models/"stop-v2/edge.npz").is_file():
                 sys.path.insert(0, str(TEAM / "training"))
